@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { useState } from "react"
+import { useState, useEffect } from "react"
+
 import { Link, useNavigate } from "react-router-dom"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -29,6 +30,10 @@ import {
 } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { PageTransition } from "@/components/layout/PageTransition"
+import { authService } from "@/services/authService"
+import { useToast } from "@/hooks/use-toast"
+
+import { useAuth } from "@/hooks/useAuth"
 
 const formSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -38,7 +43,16 @@ const formSchema = z.object({
 
 export default function Login() {
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate("/dashboard", { replace: true })
+    }
+  }, [isAuthenticated, navigate])
   
   const form = useForm({
     resolver: zodResolver(formSchema),
@@ -49,9 +63,39 @@ export default function Login() {
     },
   })
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log("Login submitted:", values)
-    navigate("/dashboard")
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setLoading(true)
+    try {
+      await authService.loginWithEmail({
+        email: values.email,
+        password: values.password,
+      })
+      toast({
+        title: "Welcome back!",
+        description: "Successfully signed into your account.",
+      })
+      navigate("/dashboard")
+    } catch (err: any) {
+      toast({
+        title: "Authentication Failed",
+        description: err.message || "Invalid credentials. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleGoogleLogin() {
+    try {
+      await authService.loginWithGoogle()
+    } catch (err: any) {
+      toast({
+        title: "Google Sign-In Failed",
+        description: err.message || "Unable to complete Google authentication.",
+        variant: "destructive",
+      })
+    }
   }
 
   return (
@@ -247,7 +291,7 @@ export default function Login() {
                   <FormItem>
                     <div className="flex items-center justify-between">
                       <FormLabel className="font-semibold text-xs text-slate-700 dark:text-foreground">Password</FormLabel>
-                      <Link to="#" className="text-xs font-semibold text-[#635BFF] hover:underline">Forgot?</Link>
+                      <Link to="/forgot-password" className="text-xs font-semibold text-[#635BFF] hover:underline">Forgot?</Link>
                     </div>
                     <FormControl>
                       <div className="relative flex items-center">
@@ -295,9 +339,10 @@ export default function Login() {
               {/* Submit Button */}
               <Button 
                 type="submit" 
+                disabled={loading}
                 className="w-full h-12 text-sm font-bold shadow-lg shadow-[#635BFF]/30 hover:shadow-[#635BFF]/40 transition-all mt-2 rounded-xl bg-gradient-to-r from-[#635BFF] to-[#7C3AED] hover:from-[#5249E0] hover:to-[#6D28D9] text-white flex items-center justify-center gap-2"
               >
-                Sign In <ArrowRight className="h-4 w-4" />
+                {loading ? "Signing in..." : "Sign In"} <ArrowRight className="h-4 w-4" />
               </Button>
             </form>
           </Form>
@@ -311,7 +356,11 @@ export default function Login() {
           {/* Social Sign-in Buttons */}
           <div className="grid grid-cols-3 gap-3">
             {/* Google */}
-            <button className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm">
+            <button 
+              type="button"
+              onClick={handleGoogleLogin}
+              className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm cursor-pointer"
+            >
               <svg className="h-5 w-5" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -320,13 +369,13 @@ export default function Login() {
               </svg>
             </button>
             {/* GitHub */}
-            <button className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm">
+            <button type="button" className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm opacity-60">
               <svg className="h-5 w-5 fill-slate-800 dark:fill-foreground" viewBox="0 0 24 24">
                 <path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/>
               </svg>
             </button>
             {/* LinkedIn */}
-            <button className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm">
+            <button type="button" className="h-11 border border-slate-200 dark:border-border bg-white dark:bg-card hover:bg-slate-50 dark:hover:bg-muted rounded-xl flex items-center justify-center transition-colors shadow-sm opacity-60">
               <svg className="h-5 w-5 fill-[#0A66C2]" viewBox="0 0 24 24">
                 <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.25V10.9H6.46M7.86 6.7a1.63 1.63 0 1 0 0 3.26 1.63 1.63 0 0 0 0-3.26z"/>
               </svg>

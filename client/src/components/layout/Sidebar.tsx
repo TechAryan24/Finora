@@ -25,12 +25,11 @@ const mainNavItems = [
 
 const aiNavItems = [
   { title: "AI Insights", href: "/ai-insights", icon: Sparkles },
-  { title: "Voice Expense", href: "/voice-expense", icon: Mic },
-  { title: "Pattern Analyzer", href: "/spending-pattern", icon: BarChart2 },
-  { title: "Spending Forecast", href: "/spending-forecast", icon: TrendingUp },
   { title: "Health Score", href: "/health-score", icon: Activity },
+  { title: "Spending Forecast", href: "/spending-forecast", icon: TrendingUp },
   { title: "AI Copilot", href: "/financial-copilot", icon: Bot },
 ]
+
 
 const sidebarSettingsItem = { title: "Settings", href: "/settings", icon: Settings }
 

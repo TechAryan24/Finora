@@ -1,206 +1,220 @@
-// @ts-nocheck
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ResponsiveContainer, Tooltip, PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts"
-import { motion } from "framer-motion"
-import { ArrowDownRight, ArrowUpRight, TrendingUp, Wallet, ArrowRightLeft } from "lucide-react"
+import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { LayoutDashboard } from 'lucide-react';
 
-const expenseData = [
-  { name: "Housing", value: 1500 },
-  { name: "Food", value: 600 },
-  { name: "Transport", value: 300 },
-  { name: "Entertainment", value: 200 },
-  { name: "Utilities", value: 250 },
-]
+import { accountService } from '@/services/accountService';
+import type { Account } from '@/services/accountService';
+import {
+  reportService,
+  type ReportSummary,
+  type CashFlowPoint,
+  type CategoryBreakdownItem,
+  type LargestTransaction,
+  type BudgetVsActual,
+  type ReportInsight,
+  type ReportFilters,
+} from '@/services/reportService';
 
-const trendData = [
-  { month: "Jan", income: 3000, expense: 2400 },
-  { month: "Feb", income: 3200, expense: 2100 },
-  { month: "Mar", income: 3100, expense: 2500 },
-  { month: "Apr", income: 3400, expense: 2200 },
-  { month: "May", income: 3300, expense: 2300 },
-  { month: "Jun", income: 3500, expense: 2100 },
-]
+import ReportFiltersBar, { getDefaultFilters } from '@/components/reports/ReportFilters';
+import ExecutiveSummaryCard from '@/components/reports/ExecutiveSummaryCard';
+import KpiCards from '@/components/reports/KpiCards';
+import CashFlowChart from '@/components/reports/CashFlowChart';
+import CategoryDonut from '@/components/reports/CategoryDonut';
+import BudgetVsActualChart from '@/components/reports/BudgetVsActual';
+import LargestTransactions from '@/components/reports/LargestTransactions';
+import SpendingInsights from '@/components/reports/SpendingInsights';
+import FeatureQuickNavCards from '@/components/reports/FeatureQuickNavCards';
 
-const topExpenses = [
-  { id: 1, name: "Apple Store", category: "Shopping", amount: 1200, date: "Jun 15" },
-  { id: 2, name: "Delta Airlines", category: "Travel", amount: 850, date: "Jun 02" },
-  { id: 3, name: "Whole Foods", category: "Groceries", amount: 320, date: "Jun 20" },
-  { id: 4, name: "Con Edison", category: "Utilities", amount: 180, date: "Jun 05" },
-]
+import {
+  KpiSkeleton,
+  ChartSkeleton,
+  DonutSkeleton,
+  TableSkeleton,
+  InsightsSkeleton,
+} from '@/components/reports/ReportSkeletons';
 
-const COLORS = ['hsl(var(--primary))', 'hsl(210 40% 90%)', 'hsl(var(--accent))', 'hsl(var(--warning))', 'hsl(var(--destructive))']
+// ─── Framer variants ──────────────────────────────────────────────────────────
 
 const container = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.1 } }
-}
+  show: { opacity: 1, transition: { staggerChildren: 0.06 } },
+};
 
 const item = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
-}
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 280, damping: 22 } },
+};
+
+// ─── Executive Dashboard Page ──────────────────────────────────────────────────
 
 export default function Reports() {
-  const totalExpenses = expenseData.reduce((acc, curr) => acc + curr.value, 0)
-  const totalIncome = 3500 // mock from Jun
-  const netFlow = totalIncome - totalExpenses
+  const [filters, setFilters] = useState<ReportFilters>(getDefaultFilters);
+  const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [accounts, setAccounts] = useState<Account[]>([]);
+
+  // Data state
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [cashFlow, setCashFlow] = useState<CashFlowPoint[]>([]);
+  const [expenseBreakdown, setExpenseBreakdown] = useState<CategoryBreakdownItem[]>([]);
+  const [largestTxns, setLargestTxns] = useState<LargestTransaction[]>([]);
+  const [budgetActual, setBudgetActual] = useState<BudgetVsActual | null | undefined>(undefined);
+  const [insights, setInsights] = useState<ReportInsight[]>([]);
+
+  // Loading states
+  const [loadingKpi, setLoadingKpi] = useState(true);
+  const [loadingCharts, setLoadingCharts] = useState(true);
+  const [loadingDetails, setLoadingDetails] = useState(true);
+
+  // Fetch accounts once
+  useEffect(() => {
+    accountService.getAccounts()
+      .then((accs) => setAccounts(Array.isArray(accs) ? accs : []))
+      .catch(() => setAccounts([]));
+  }, []);
+
+  // ── Fetch cash flow (depends on granularity too) ──────────────────────────
+  const fetchCashFlow = useCallback(async () => {
+    try {
+      const data = await reportService.getCashFlow(filters, granularity);
+      setCashFlow(data);
+    } catch {
+      setCashFlow([]);
+    }
+  }, [filters, granularity]);
+
+  useEffect(() => {
+    fetchCashFlow();
+  }, [fetchCashFlow]);
+
+  // ── Main executive data fetch ─────────────────────────────────────────────
+  const fetchAll = useCallback(async () => {
+    setLoadingKpi(true);
+    setLoadingCharts(true);
+    setLoadingDetails(true);
+
+    try {
+      const now = new Date();
+      const month = now.getMonth() + 1;
+      const year = now.getFullYear();
+
+      // Parallel fetch for streamlined Executive Dashboard data
+      const [
+        summaryData,
+        expenseData,
+        largestData,
+        insightsData,
+      ] = await Promise.all([
+        reportService.getSummary(filters),
+        reportService.getCategoryBreakdown(filters, 'EXPENSE'),
+        reportService.getLargestTransactions(filters),
+        reportService.getInsights(filters),
+      ]);
+
+      setSummary(summaryData);
+      setLoadingKpi(false);
+
+      setExpenseBreakdown(expenseData);
+      setLoadingCharts(false);
+
+      setLargestTxns(largestData);
+      setInsights(insightsData);
+      setLoadingDetails(false);
+
+      // Fetch budget status asynchronously
+      reportService.getBudgetVsActual(month, year, filters)
+        .then((budgetData) => setBudgetActual(budgetData))
+        .catch(() => setBudgetActual(null));
+
+    } catch (err) {
+      console.error('Reports executive dashboard fetch error:', err);
+      setLoadingKpi(false);
+      setLoadingCharts(false);
+      setLoadingDetails(false);
+    }
+  }, [filters]);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 pb-8">
-      <motion.div variants={item} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Financial Reports</h2>
-          <p className="text-muted-foreground mt-1 text-sm font-medium">Deep dive into your financial analytics and trends.</p>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6 pb-12">
+
+      {/* Page Heading */}
+      <motion.div variants={item} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-primary/10 rounded-xl">
+            <LayoutDashboard className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight">Executive Financial Dashboard</h2>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">
+              High-level overview of cash flow, budget performance, and key financial metrics
+            </p>
+          </div>
         </div>
       </motion.div>
 
-      {/* KPI Cards Row */}
-      <motion.div variants={item} className="grid gap-6 md:grid-cols-3">
-        <Card className="shadow-sm border-border/60 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 rounded-2xl group">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Total Income</CardTitle>
-            <div className="p-2 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
-              <ArrowUpRight className="h-4 w-4 text-emerald-500" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-foreground">${totalIncome.toLocaleString()}</div>
-            <p className="text-xs font-semibold text-emerald-500 mt-2 bg-emerald-500/10 w-max px-2 py-1 rounded-md">
-              +4.5% <span className="text-muted-foreground font-normal ml-1">vs last month</span>
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="shadow-sm border-border/60 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 rounded-2xl group">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Total Expenses</CardTitle>
-            <div className="p-2 bg-destructive/10 rounded-full group-hover:bg-destructive/20 transition-colors">
-              <ArrowDownRight className="h-4 w-4 text-destructive" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-foreground">${totalExpenses.toLocaleString()}</div>
-            <p className="text-xs font-semibold text-emerald-500 mt-2 bg-emerald-500/10 w-max px-2 py-1 rounded-md">
-              -2.1% <span className="text-muted-foreground font-normal ml-1">vs last month</span>
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="shadow-sm border-border/60 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 rounded-2xl group bg-primary text-primary-foreground">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-semibold text-primary-foreground/80 uppercase tracking-wider">Net Cash Flow</CardTitle>
-            <div className="p-2 bg-background/20 rounded-full">
-              <TrendingUp className="h-4 w-4 text-white" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-white">${netFlow.toLocaleString()}</div>
-            <p className="text-xs font-medium text-primary-foreground/80 mt-2">
-              You are saving 18% of your income.
-            </p>
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Main Charts Row */}
-      <motion.div variants={item} className="grid gap-6 md:grid-cols-7">
-        
-        {/* Trend Line Chart */}
-        <Card className="col-span-4 shadow-sm border-border/60 rounded-2xl">
-          <CardHeader>
-            <CardTitle>Cash Flow Trend</CardTitle>
-            <CardDescription>Income vs Expenses over the last 6 months</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendData} margin={{ top: 20, right: 20, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
-                  <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value}`} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: "hsl(var(--card))", borderColor: "hsl(var(--border))", borderRadius: "12px", boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)" }}
-                    itemStyle={{ fontWeight: 600 }}
-                  />
-                  <Line type="monotone" dataKey="income" name="Income" stroke="#10b981" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
-                  <Line type="monotone" dataKey="expense" name="Expense" stroke="#ef4444" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Expense Category Donut Chart */}
-        <Card className="col-span-3 shadow-sm border-border/60 rounded-2xl">
-          <CardHeader>
-            <CardTitle>Expenses by Category</CardTitle>
-            <CardDescription>Where your money went this month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[250px] relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={expenseData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={65}
-                    outerRadius={90}
-                    paddingAngle={5}
-                    dataKey="value"
-                    stroke="none"
-                  >
-                    {expenseData.map((_entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: "hsl(var(--card))", borderColor: "hsl(var(--border))", borderRadius: "12px", boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)" }}
-                    itemStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
-                    formatter={(value: number) => `$${value}`}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">Total</span>
-                <span className="text-2xl font-bold text-foreground">${totalExpenses}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap justify-center gap-3 mt-4">
-              {expenseData.map((entry, index) => (
-                <div key={entry.name} className="flex items-center gap-2 bg-muted/40 px-3 py-1 rounded-full border border-border/50 hover:bg-muted/60 transition-colors">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                  <span className="text-xs font-semibold text-muted-foreground">{entry.name}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Top Expenses List */}
+      {/* Sticky Filters */}
       <motion.div variants={item}>
-        <Card className="shadow-sm border-border/60 rounded-2xl">
-          <CardHeader>
-            <CardTitle>Largest Transactions This Month</CardTitle>
-            <CardDescription>Your biggest expenses grouped by vendor</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {topExpenses.map((expense) => (
-                <div key={expense.id} className="flex items-center gap-4 p-4 rounded-xl border border-border/50 bg-muted/10 hover:bg-muted/30 transition-colors">
-                  <div className="p-3 bg-destructive/10 rounded-full">
-                    <Wallet className="h-4 w-4 text-destructive" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold leading-none mb-1">{expense.name}</p>
-                    <p className="text-[11px] text-muted-foreground font-semibold">{expense.date} • {expense.category}</p>
-                  </div>
-                  <p className="text-sm font-bold text-foreground">${expense.amount.toLocaleString()}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <ReportFiltersBar filters={filters} accounts={accounts} onChange={setFilters} />
       </motion.div>
+
+      {/* SECTION 1: Executive Summary */}
+      {summary && (
+        <motion.div variants={item}>
+          <ExecutiveSummaryCard summary={summary} />
+        </motion.div>
+      )}
+
+      <motion.div variants={item}>
+        {loadingKpi || !summary ? <KpiSkeleton /> : <KpiCards data={summary} />}
+      </motion.div>
+
+      {/* SECTION 2: Cash Flow Overview & Expense Breakdown */}
+      <motion.div variants={item} className="grid gap-6 lg:grid-cols-5 items-stretch">
+        <div className="lg:col-span-3 h-full flex flex-col">
+          {loadingCharts
+            ? <ChartSkeleton height={300} />
+            : <CashFlowChart
+                data={cashFlow}
+                granularity={granularity}
+                onGranularityChange={setGranularity}
+              />}
+        </div>
+        <div className="lg:col-span-2 h-full flex flex-col">
+          {loadingCharts
+            ? <DonutSkeleton />
+            : <CategoryDonut data={expenseBreakdown} type="EXPENSE" filters={filters} />}
+        </div>
+      </motion.div>
+
+      {/* SECTION 3 & 4: Budget Snapshot & Transaction Snapshot */}
+      <motion.div variants={item} className="grid gap-6 lg:grid-cols-2 items-stretch">
+        <div className="h-full flex flex-col">
+          {budgetActual === undefined
+            ? <ChartSkeleton height={280} />
+            : <BudgetVsActualChart data={budgetActual} />}
+        </div>
+        <div className="h-full flex flex-col">
+          {loadingDetails
+            ? <TableSkeleton rows={5} />
+            : <LargestTransactions data={largestTxns} totalCount={summary?.transactionCount} />}
+        </div>
+      </motion.div>
+
+      {/* SECTION 5: Monthly Insights */}
+      <motion.div variants={item}>
+        {loadingDetails
+          ? <InsightsSkeleton />
+          : <SpendingInsights data={insights} />}
+      </motion.div>
+
+      {/* SECTION 6: Feature Quick Navigation CTAs */}
+      <motion.div variants={item}>
+        <FeatureQuickNavCards />
+      </motion.div>
+
     </motion.div>
-  )
+  );
 }

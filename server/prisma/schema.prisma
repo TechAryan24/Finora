@@ -1,13 +1,254 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// Prisma Schema File for Finora (Supabase PostgreSQL Connection)
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
+}
+
+/// Role-Based Authorization Enum
+enum Role {
+  USER
+  ADMIN
+}
+
+/// Application User Profile Model
+/// Linked directly to Supabase Auth `auth.users.id`
+model User {
+  id              String          @id // Matches Supabase `auth.users.id` (UUID)
+  email           String          @unique
+  name            String?
+  phone           String?
+  avatarUrl       String?
+  currency        String          @default("₹")
+  timeZone        String          @default("IST / UTC+05:30")
+  role            Role            @default(USER)
+  isEmailVerified Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  preference      UserPreference?
+  accounts        Account[]
+  monthlyBudgets  MonthlyBudget[]
+  merchantProfiles MerchantProfile[]
+  receiptScans    ReceiptScan[]
+  healthScoreSnapshots HealthScoreSnapshot[]
+
+  @@map("users") // Maps model name to lowercase "users" table in public schema
+}
+
+model UserPreference {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // 🎨 Appearance
+  theme              String   @default("system") // light, dark, system
+  accentColor        String   @default("purple") // purple, blue, emerald
+
+  // 🤖 AI Preferences
+  enableCopilot      Boolean  @default(true)
+  enableVoiceLogging Boolean  @default(true)
+  enableForecast     Boolean  @default(true)
+  enableHealthScore  Boolean  @default(true)
+  aiResponseStyle    String   @default("balanced") // short, balanced, detailed
+
+  // 🔔 Notifications
+  budgetAlerts       Boolean  @default(true)
+  weeklySummary      Boolean  @default(true)
+  largeExpenseAlerts Boolean  @default(true)
+  monthlyAIReport    Boolean  @default(false)
+
+  updatedAt          DateTime @updatedAt
+
+  @@map("user_preferences")
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  CREDIT_CARD
+  WALLET
+}
+
+model Account {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name            String
+  type            AccountType
+  institution     String?
+  accountNumber   String?
+  currency        String   @default("USD")
+  
+  openingBalance  Float    @default(0)
+  currentBalance  Float    @default(0)
+  
+  color           String?
+  icon            String?
+  isDefault       Boolean  @default(false)
+  isArchived      Boolean  @default(false)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  transactions    Transaction[]
+  budgetAccounts  BudgetAccount[]
+
+  @@unique([userId, name])
+  @@map("accounts")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+model Transaction {
+  id                  String          @id @default(uuid())
+  
+  accountId           String
+  account             Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  
+  amount              Float
+  type                TransactionType
+  category            String          @default("General")
+  merchant            String?
+  description         String?
+  date                DateTime
+  paymentMethod       String?
+  tags                String[]        @default([])
+  receiptUrl          String?
+  notes               String?
+  status              String          @default("COMPLETED")
+  
+  // Fields for transfers to link two transactions
+  transferId          String?
+  linkedTransactionId String?
+
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@map("transactions")
+}
+
+model MonthlyBudget {
+  id              String          @id @default(uuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name            String          // e.g. "July 2026 Budget"
+  totalAmount     Float           @default(0)
+  month           Int             // 1-12
+  year            Int             // e.g. 2026
+  notes           String?
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  categories      CategoryBudget[]
+  budgetAccounts  BudgetAccount[]
+
+  @@unique([userId, month, year])
+  @@map("monthly_budgets")
+}
+
+model CategoryBudget {
+  id              String          @id @default(uuid())
+  budgetId        String
+  budget          MonthlyBudget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  category        String
+  limit           Float
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([budgetId, category])
+  @@map("category_budgets")
+}
+
+model BudgetAccount {
+  id              String          @id @default(uuid())
+  budgetId        String
+  budget          MonthlyBudget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  accountId       String
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime        @default(now())
+
+  @@unique([budgetId, accountId])
+  @@map("budget_accounts")
+}
+
+/// Persistent merchant intelligence — normalized names, aliases, visit history
+model MerchantProfile {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  normalizedName String
+  aliases        String[]  @default([])
+  category       String?
+  paymentMethod  String?
+  accountType    String?
+
+  visitCount     Int       @default(1)
+  lastSeenAt     DateTime  @default(now())
+  isRecurring    Boolean   @default(false)
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, normalizedName])
+  @@index([userId])
+  @@map("merchant_profiles")
+}
+
+/// Receipt scan history — enables fingerprint dedup, history, and analytics
+model ReceiptScan {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  merchant      String
+  receiptHash   String    // SHA-256(merchant + total + date + firstItemName)
+  total         Float
+  currency      String    @default("₹")
+  confidence    Int       @default(0)  // 0–100
+  qualityScore  Int       @default(0)  // 0–100
+  processingMs  Int       @default(0)  // end-to-end pipeline duration
+  ocrVersion    String    @default("gemini-vision-v2")
+
+  scannedAt     DateTime  @default(now())
+
+  @@index([userId, receiptHash])
+  @@index([userId, scannedAt])
+  @@map("receipt_scans")
+}
+
+/// Monthly snapshots of user's financial health score
+model HealthScoreSnapshot {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  month       Int
+  year        Int
+  score       Int
+  confidence  String   @default("Low") // High, Medium, Low
+  
+  // JSON field to store detailed pillar breakdown
+  breakdown   Json?
+
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, month, year])
+  @@index([userId])
+  @@map("health_score_snapshots")
 }

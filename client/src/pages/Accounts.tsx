@@ -1,10 +1,14 @@
 // @ts-nocheck
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useNavigate } from "react-router-dom"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { mockAccounts, mockTransactions } from "@/lib/mock-data"
-import { Plus, Wallet, ArrowRight, Building2, CreditCard, ArrowRightLeft, Link as LinkIcon } from "lucide-react"
+import { Plus, Wallet, ArrowRight, Building2, CreditCard, ArrowRightLeft, Link as LinkIcon, Loader2 } from "lucide-react"
 import { motion } from "framer-motion"
+import { accountService, type Account } from "@/services/accountService"
+import { transactionService, type Transaction } from "@/services/transactionService"
+import { useCurrency } from "@/context/CurrencyContext"
 import {
   Dialog,
   DialogContent,
@@ -34,27 +38,75 @@ const item = {
 }
 
 export default function Accounts() {
+  const navigate = useNavigate()
+  const { format, convertToBase, currencyInfo } = useCurrency()
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [loading, setLoading] = useState(true)
+  const [formLoading, setFormLoading] = useState(false)
   const [viewTransactionsAccountId, setViewTransactionsAccountId] = useState<string | null>(null)
 
-  const getIcon = (type: string) => {
-    switch(type) {
-      case 'Checking': return <Building2 className="h-5 w-5 text-emerald-500" />
-      case 'Savings': return <Wallet className="h-5 w-5 text-emerald-500" />
-      default: return <CreditCard className="h-5 w-5 text-purple-500" />
+  // Form states
+  const [name, setName] = useState('')
+  const [type, setType] = useState('CHECKING')
+  const [balance, setBalance] = useState('')
+
+  useEffect(() => {
+    fetchData()
+    const handleRefresh = () => fetchData()
+    window.addEventListener('financialDataChanged', handleRefresh)
+    return () => window.removeEventListener('financialDataChanged', handleRefresh)
+  }, [])
+
+  const fetchData = async () => {
+    try {
+      setLoading(true)
+      const [accountsData, txData] = await Promise.all([
+        accountService.getAccounts(),
+        transactionService.getTransactions()
+      ])
+      setAccounts(Array.isArray(accountsData) ? accountsData : [])
+      setTransactions(Array.isArray(txData) ? txData : (txData?.data || []))
+    } catch (error) {
+      console.error("Failed to fetch accounts data:", error)
+    } finally {
+      setLoading(false)
     }
   }
 
-  const getBg = (type: string) => {
-    switch(type) {
-      case 'Checking': return "bg-emerald-500/10"
-      case 'Savings': return "bg-emerald-500/10"
-      default: return "bg-purple-500/10"
+  const handleCreateAccount = async () => {
+    if (!name || !type || !balance) return;
+    try {
+      setFormLoading(true)
+      const balanceInUSD = convertToBase(parseFloat(balance))
+      await accountService.createAccount({
+        name,
+        type: type as any,
+        openingBalance: balanceInUSD
+      })
+      await fetchData() // Refresh data
+      setIsAddAccountOpen(false)
+      // Reset form
+      setName('')
+      setBalance('')
+    } catch (error) {
+      console.error("Failed to create account:", error)
+    } finally {
+      setFormLoading(false)
     }
   }
 
-  const selectedAccount = mockAccounts.find(a => a.id === viewTransactionsAccountId)
-  const accountTransactions = mockTransactions.filter(t => t.accountId === viewTransactionsAccountId)
+  const selectedAccount = Array.isArray(accounts) ? accounts.find(a => a.id === viewTransactionsAccountId) : null
+  const accountTransactions = Array.isArray(transactions) ? transactions.filter(t => t.accountId === viewTransactionsAccountId) : []
+
+  if (loading) {
+    return (
+      <div className="flex h-[50vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 pb-8">
@@ -69,26 +121,26 @@ export default function Accounts() {
       </motion.div>
 
       <motion.div variants={item} className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {mockAccounts.map((account) => (
+        {accounts.map((account) => (
           <Card key={account.id} className="hover:shadow-xl transition-all duration-300 hover:-translate-y-1 flex flex-col group border-border/60 rounded-2xl overflow-hidden bg-background">
             <CardHeader className="flex flex-row items-start justify-between pb-2">
               <div className="space-y-1">
                 <CardTitle className="text-lg font-bold">{account.name}</CardTitle>
                 <CardDescription className="font-medium text-xs text-muted-foreground">{account.type}</CardDescription>
               </div>
-              <div className={`p-2.5 rounded-full ${getBg(account.type)}`}>
-                {getIcon(account.type)}
+              <div className={`p-2.5 rounded-full ${account.type === 'CHECKING' || account.type === 'SAVINGS' ? 'bg-emerald-500/10' : 'bg-purple-500/10'}`}>
+                {account.type === 'CHECKING' ? <Building2 className="h-5 w-5 text-emerald-500" /> : account.type === 'SAVINGS' ? <Wallet className="h-5 w-5 text-emerald-500" /> : <CreditCard className="h-5 w-5 text-purple-500" />}
               </div>
             </CardHeader>
             <CardContent className="flex-1">
               <div className="text-3xl font-extrabold mt-4 tracking-tight">
-                ${account.balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {format(account.currentBalance)}
               </div>
               <p className="text-xs text-muted-foreground mt-2 font-medium">Available Balance</p>
             </CardContent>
             <CardFooter className="pt-4 border-t border-border/40">
               <Button 
-                onClick={() => setViewTransactionsAccountId(account.id)}
+                onClick={() => navigate(`/accounts/${account.id}/transactions`)}
                 variant="ghost" 
                 className="text-sm font-semibold hover:bg-muted/50 transition-colors text-primary h-auto p-2 px-3 ml-[-12px]">
                 View Transactions <ArrowRight className="h-4 w-4 ml-2" />
@@ -133,31 +185,34 @@ export default function Accounts() {
 
             <div className="grid gap-2">
               <Label htmlFor="name">Account Name</Label>
-              <Input id="name" placeholder="e.g. Chase Checking" className="rounded-xl" />
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chase Checking" className="rounded-xl" />
             </div>
             
             <div className="grid gap-2">
               <Label htmlFor="type">Account Type</Label>
-              <Select>
+              <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="rounded-xl">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="checking">Checking</SelectItem>
-                  <SelectItem value="savings">Savings</SelectItem>
-                  <SelectItem value="credit">Credit Card</SelectItem>
-                  <SelectItem value="investment">Investment</SelectItem>
+                  <SelectItem value="CHECKING">Checking</SelectItem>
+                  <SelectItem value="SAVINGS">Savings</SelectItem>
+                  <SelectItem value="CREDIT_CARD">Credit Card</SelectItem>
+                  <SelectItem value="WALLET">Wallet</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="balance">Initial Balance ($)</Label>
-              <Input id="balance" type="number" placeholder="0.00" className="rounded-xl" />
+              <Label htmlFor="balance">Initial Balance ({currencyInfo.symbol} {currencyInfo.code})</Label>
+              <Input id="balance" value={balance} onChange={(e) => setBalance(e.target.value)} type="number" placeholder="0.00" className="rounded-xl" />
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={() => setIsAddAccountOpen(false)} className="rounded-xl font-bold w-full">Save Account</Button>
+            <Button disabled={formLoading} onClick={handleCreateAccount} className="rounded-xl font-bold w-full">
+              {formLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Save Account
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -181,12 +236,12 @@ export default function Accounts() {
                         <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold">{tx.description}</p>
-                        <p className="text-xs text-muted-foreground">{tx.date} • {tx.category}</p>
+                        <p className="text-sm font-bold">{tx.description || tx.type}</p>
+                        <p className="text-xs text-muted-foreground">{new Date(tx.date).toLocaleDateString()} • {tx.type}</p>
                       </div>
                     </div>
-                    <div className={`font-bold ${tx.amount > 0 ? 'text-emerald-500' : 'text-foreground'}`}>
-                      {tx.amount > 0 ? '+' : ''}${Math.abs(tx.amount).toFixed(2)}
+                    <div className={`font-bold ${tx.type === 'INCOME' || tx.amount > 0 ? 'text-emerald-500' : 'text-foreground'}`}>
+                      {format(tx.amount)}
                     </div>
                   </div>
                 ))}

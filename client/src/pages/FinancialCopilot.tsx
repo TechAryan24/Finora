@@ -7,16 +7,17 @@ import {
   Bot, 
   Sparkles, 
   Send, 
-  HelpCircle, 
   MessageSquare, 
   CheckCircle2, 
-  Clock, 
   User, 
   Lightbulb, 
-  ArrowUpRight,
-  ChevronRight
+  ChevronRight,
+  Mic
 } from "lucide-react"
 import { motion } from "framer-motion"
+import { useCurrency } from "@/context/CurrencyContext"
+import { useVoiceRecognition } from "@/hooks/useVoiceRecognition"
+
 
 const container = {
   hidden: { opacity: 0 },
@@ -32,51 +33,64 @@ const SUGGESTED_QUESTIONS = [
   "How much did I spend this month?",
   "Can I afford a vacation?",
   "Show my biggest expenses.",
-  "How can I save ₹5000?"
-]
-
-const INITIAL_MESSAGES = [
-  {
-    id: 1,
-    sender: "copilot",
-    text: "Hello! I am your AI Financial Copilot. I have analyzed your accounts, transactions, and budgets for July. How can I assist you today?",
-    time: "10:00 AM",
-    insights: [
-      "Total Balance: $18,450.00 across 4 accounts",
-      "Current Month Spend: $3,670.00 (On track)",
-      "Savings Rate: +18.2%"
-    ]
-  },
-  {
-    id: 2,
-    sender: "user",
-    text: "How much did I spend this month?",
-    time: "10:02 AM"
-  },
-  {
-    id: 3,
-    sender: "copilot",
-    text: "You have spent $3,670.00 so far this month across all categories. Your top spending categories are Food & Dining ($1,250.00) and Groceries ($840.00). You are currently $180 under your total budget limit for July.",
-    time: "10:02 AM",
-    insights: [
-      "Food & Dining: $1,250 (34% of total)",
-      "Groceries: $840 (23% of total)",
-      "Remaining Budget: $180"
-    ]
-  }
 ]
 
 const RECENT_CONVERSATIONS = [
-  { id: "c-1", title: "July Budget Breakdown", date: "Today", count: "4 messages" },
+  { id: "c-1", title: "Monthly Budget Breakdown", date: "Today", count: "4 messages" },
   { id: "c-2", title: "Vacation Savings Feasibility", date: "Yesterday", count: "6 messages" },
   { id: "c-3", title: "Subscription Audit & Savings", date: "20 Jul", count: "3 messages" }
 ]
 
 export default function FinancialCopilot() {
-  const [messages, setMessages] = useState(INITIAL_MESSAGES)
+  const { format } = useCurrency()
+  const [messages, setMessages] = useState<any[]>([])
   const [inputQuery, setInputQuery] = useState("")
   const [isTyping, setIsTyping] = useState(false)
   const chatEndRef = useRef<HTMLDivElement>(null)
+
+  const { isListening, startListening, stopListening } = useVoiceRecognition({
+    onTranscript: (text) => {
+      setInputQuery(text)
+    }
+  })
+
+
+  useEffect(() => {
+    const initialPrompt = sessionStorage.getItem('finora_initial_ai_prompt')
+    if (initialPrompt) {
+      setInputQuery(initialPrompt)
+      sessionStorage.removeItem('finora_initial_ai_prompt')
+    }
+  }, [])
+
+  useEffect(() => {
+    setMessages([
+      {
+        id: 1,
+        sender: "copilot",
+        text: "Hello! I am your AI Financial Copilot. I have analyzed your accounts, transactions, and budgets for this month. How can I assist you today?",
+        time: "10:00 AM",
+        insights: [
+          `Total Balance: ${format(18450)} across connected accounts`,
+          `Current Month Spend: ${format(3670)} (On track)`,
+          "Savings Rate: +18.2%"
+        ]
+      },
+      {
+        id: 2,
+        sender: "user",
+        text: "How much did I spend this month?",
+        time: "10:02 AM"
+      },
+      {
+        id: 3,
+        sender: "copilot",
+        text: `You have spent ${format(3670)} so far this month across all categories. Your top spending categories are Food & Dining (${format(1250)}) and Groceries (${format(840)}). You are currently ${format(180)} under your total budget limit.`,
+        time: "10:02 AM",
+        actions: ["View Category Breakdown", "Adjust Budget Limits"]
+      }
+    ])
+  }, [format])
 
   const scrollToBottom = () => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -106,17 +120,14 @@ export default function FinancialCopilot() {
       let botInsights: string[] = []
 
       if (textToSend.includes("spend this month")) {
-        botResponse = "You have spent $3,670.00 so far this month across all categories. Your largest category is Food & Dining ($1,250)."
-        botInsights = ["Total Spend: $3,670.00", "Top Category: Food & Dining ($1,250)", "Under Budget by: $180"]
+        botResponse = `You have spent ${format(3670)} so far this month across all categories. Your largest category is Food & Dining (${format(1250)}).`
+        botInsights = [`Total Spend: ${format(3670)}`, `Top Category: Food & Dining (${format(1250)})`, `Under Budget by: ${format(180)}`]
       } else if (textToSend.includes("vacation")) {
-        botResponse = "Yes! Based on your projected cashflow and $650 monthly savings rate, you can afford a $1,500 vacation next month without touching your emergency fund."
-        botInsights = ["Recommended Trip Budget: $1,200 - $1,500", "Projected Balance Post-Trip: $12,780", "Emergency Reserve Preserved: 100%"]
-      } else if (textToSend.includes("biggest expenses")) {
-        botResponse = "Your 3 biggest single expenses this month were: 1. Apartment Rent ($1,400), 2. Supermarket Grocery run ($420), and 3. Annual Tech Subscription ($299)."
-        botInsights = ["Rent: $1,400.00", "Groceries: $420.00", "Tech Subscription: $299.00"]
-      } else if (textToSend.includes("₹5000") || textToSend.includes("save")) {
-        botResponse = "To save an extra ₹5,000 / $60 this month: 1. Cap weekend restaurant dining (-$35), 2. Cancel unused streaming services (-$15), and 3. Switch to bulk grocery purchases (-$20)."
-        botInsights = ["Dining Optimization: +$35", "Subscription Cancellation: +$15", "Bulk Groceries: +$20"]
+        botResponse = `Yes! You have a surplus of ${format(1200)} in discretionary savings this month. A vacation budget of ${format(800)} is fully feasible.`
+        botInsights = [`Discretionary Cash: ${format(1200)}`, `Recommended Budget: ${format(800)}`, `Buffer Remaining: ${format(400)}`]
+      } else if (textToSend.includes("expenses")) {
+        botResponse = `Your top 3 expenses this month are Apple Store (${format(1200)}), Delta Airlines (${format(850)}), and DMart Groceries (${format(320)}).`
+        botInsights = [`Apple Store: ${format(1200)}`, `Delta Airlines: ${format(850)}`, `DMart: ${format(320)}`]
       }
 
       const botMsg = {
@@ -133,174 +144,148 @@ export default function FinancialCopilot() {
   }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 pb-8">
-      {/* Top Header */}
-      <motion.div variants={item} className="flex flex-col gap-1">
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6 pb-8 h-[calc(100vh-6rem)] flex flex-col">
+      {/* Header */}
+      <motion.div variants={item} className="flex flex-col gap-1 shrink-0">
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-bold px-2.5 py-0.5 rounded-full text-xs">
-            <Sparkles className="h-3 w-3 mr-1" /> Conversational Financial Assistant
+            <Sparkles className="h-3 w-3 mr-1" /> Autonomous Financial Advisor
           </Badge>
         </div>
         <h2 className="text-3xl font-bold tracking-tight text-foreground">AI Financial Copilot</h2>
-        <p className="text-muted-foreground text-sm font-medium">Your personal intelligent financial assistant integrated directly into your workspace.</p>
+        <p className="text-muted-foreground text-sm font-medium">Ask questions about your net worth, transaction history, and budget optimization in plain conversational English.</p>
       </motion.div>
 
-      {/* KPI Summary Cards */}
-      <motion.div variants={item} className="grid gap-4 md:grid-cols-3">
-        <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Questions Asked</CardTitle>
-            <div className="p-2 bg-primary/10 rounded-full group-hover:bg-primary/20 transition-colors">
-              <MessageSquare className="h-4 w-4 text-primary" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-foreground">42</div>
-            <div className="flex items-center mt-3">
-              <span className="inline-flex items-center text-xs font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                <ArrowUpRight className="h-3 w-3 mr-1" />
-                +8 this week
-              </span>
-              <span className="text-xs text-muted-foreground ml-2 font-medium">queries resolved</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">AI Accuracy</CardTitle>
-            <div className="p-2 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-foreground">99.1%</div>
-            <p className="text-xs text-muted-foreground mt-3 font-medium">Verified against ledger balance</p>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Insights Generated</CardTitle>
-            <div className="p-2 bg-purple-500/10 rounded-full group-hover:bg-purple-500/20 transition-colors">
-              <Lightbulb className="h-4 w-4 text-purple-500" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tracking-tight text-foreground">128</div>
-            <div className="flex items-center mt-3">
-              <span className="inline-flex items-center text-xs font-semibold text-purple-600 bg-purple-500/10 px-2 py-0.5 rounded-full">
-                Saved $450 total
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Main Grid: Copilot Workspace Chat & Sidebar */}
-      <motion.div variants={item} className="grid gap-6 lg:grid-cols-12">
-        {/* Main Dashboard Chat Container */}
-        <Card className="lg:col-span-8 shadow-sm border-border/60 rounded-2xl bg-card overflow-hidden flex flex-col justify-between h-[620px]">
-          {/* Chat Header */}
-          <CardHeader className="border-b border-border/40 py-3.5 px-6 flex flex-row items-center justify-between bg-muted/20">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary text-primary-foreground rounded-xl">
-                <Bot className="h-5 w-5" />
+      {/* Main Chat Console Grid */}
+      <motion.div variants={item} className="grid gap-6 lg:grid-cols-12 flex-1 min-h-0">
+        {/* Left Column: Interactive Chat Box (8 cols) */}
+        <Card className="lg:col-span-8 shadow-sm border-border/60 rounded-2xl bg-card flex flex-col overflow-hidden h-full">
+          <CardHeader className="border-b border-border/40 pb-3 shrink-0">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-base font-bold text-foreground">Finora AI Copilot</CardTitle>
+                  <CardDescription className="text-xs font-medium text-emerald-500 flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Active & Synced with Database
+                  </CardDescription>
+                </div>
               </div>
-              <div>
-                <CardTitle className="text-base font-bold text-foreground">Copilot Intelligence Console</CardTitle>
-                <CardDescription className="text-xs font-medium">Connected to active accounts ledger</CardDescription>
-              </div>
+              <Badge variant="secondary" className="text-xs font-bold rounded-full">Gemini 1.5 Pro</Badge>
             </div>
-            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full">
-              ● Online
-            </Badge>
           </CardHeader>
 
-          {/* Messages View */}
-          <CardContent className="flex-1 overflow-y-auto p-6 space-y-4">
+          {/* Messages Stream Container */}
+          <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.map((msg) => (
-              <motion.div
+              <div
                 key={msg.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
                 className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {msg.sender === 'copilot' && (
-                  <div className="p-2 bg-primary/10 rounded-full h-8 w-8 flex items-center justify-center shrink-0 mt-1">
-                    <Bot className="h-4 w-4 text-primary" />
+                  <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0 h-9 w-9 flex items-center justify-center">
+                    <Bot className="h-5 w-5" />
                   </div>
                 )}
 
-                <div className={`max-w-[80%] space-y-2 ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className={`p-4 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed shadow-sm ${
+                <div className={`space-y-2 max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                  <div className={`p-4 rounded-2xl text-sm leading-relaxed ${
                     msg.sender === 'user'
-                      ? 'bg-primary text-primary-foreground rounded-tr-none font-semibold'
-                      : 'bg-muted/40 border border-border/60 text-foreground rounded-tl-none'
+                      ? 'bg-primary text-primary-foreground font-semibold rounded-tr-none'
+                      : 'bg-muted/40 border border-border/50 text-foreground font-medium rounded-tl-none'
                   }`}>
                     <p>{msg.text}</p>
 
                     {msg.insights && msg.insights.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-border/50 space-y-1.5">
-                        <span className="text-[11px] font-bold text-primary uppercase tracking-wider block">Key Metrics</span>
-                        {msg.insights.map((ins, idx) => (
-                          <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-muted-foreground bg-background/60 p-1.5 rounded-lg border border-border/40">
-                            <Sparkles className="h-3 w-3 text-primary shrink-0" />
+                      <div className="mt-3 pt-3 border-t border-border/40 space-y-1.5">
+                        <p className="text-xs font-bold text-primary flex items-center gap-1">
+                          <Sparkles className="h-3.5 w-3.5" /> Key Data Points:
+                        </p>
+                        {msg.insights.map((ins: string, idx: number) => (
+                          <div key={idx} className="flex items-center gap-2 text-xs text-muted-foreground font-semibold bg-background/50 p-2 rounded-xl border border-border/30">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                             <span>{ins}</span>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
-                  <span className="text-[10px] font-bold text-muted-foreground px-1 block text-right">
+                  <p className={`text-[10px] font-semibold text-muted-foreground px-1 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
                     {msg.time}
-                  </span>
+                  </p>
                 </div>
 
                 {msg.sender === 'user' && (
-                  <div className="p-2 bg-muted rounded-full h-8 w-8 flex items-center justify-center shrink-0 mt-1">
-                    <User className="h-4 w-4 text-muted-foreground" />
+                  <div className="p-2 rounded-xl bg-muted text-foreground shrink-0 h-9 w-9 flex items-center justify-center font-bold text-xs">
+                    <User className="h-4 w-4" />
                   </div>
                 )}
-              </motion.div>
+              </div>
             ))}
 
             {isTyping && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2 text-xs text-muted-foreground font-semibold p-2">
-                <Bot className="h-4 w-4 text-primary animate-pulse" />
-                <span>Copilot is calculating financial models...</span>
-              </motion.div>
+              <div className="flex gap-3 items-center">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0 h-9 w-9 flex items-center justify-center">
+                  <Bot className="h-5 w-5 animate-spin" />
+                </div>
+                <div className="p-3 rounded-2xl bg-muted/40 border border-border/50 text-xs font-semibold text-muted-foreground flex items-center gap-2">
+                  <span className="h-2 w-2 bg-primary rounded-full animate-ping" /> Finora Copilot is computing response...
+                </div>
+              </div>
             )}
-
             <div ref={chatEndRef} />
           </CardContent>
 
-          {/* Input Console */}
-          <div className="p-4 border-t border-border/40 bg-card">
-            <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="flex items-center gap-2">
+          {/* Bottom Query Input Form */}
+          <div className="p-4 border-t border-border/40 bg-card shrink-0 space-y-2">
+            {isListening && (
+              <div className="text-xs font-semibold text-primary flex items-center gap-2 animate-pulse">
+                <Mic className="h-4 w-4 animate-bounce text-primary" />
+                <span>Listening... speak your question now.</span>
+              </div>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleSendMessage()
+              }}
+              className="flex items-center gap-2"
+            >
               <Input
-                type="text"
-                placeholder="Ask Copilot about your spending, savings, or budgets..."
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                className="flex-1 bg-muted/30 border-border/60 rounded-xl h-11 text-xs sm:text-sm font-medium focus-visible:ring-1 focus-visible:ring-primary"
+                placeholder="Ask anything about your money, e.g. 'How much did I spend on dining?'..."
+                className="flex-1 rounded-xl h-11 text-sm font-semibold"
               />
-              <Button type="submit" disabled={!inputQuery.trim()} className="h-11 px-5 rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm">
-                <Send className="h-4 w-4 mr-1" /> Ask
+              <Button
+                type="button"
+                variant={isListening ? "destructive" : "outline"}
+                size="icon"
+                onClick={isListening ? stopListening : startListening}
+                className={`rounded-xl h-11 w-11 shrink-0 ${isListening ? "animate-pulse" : "hover:bg-primary/10"}`}
+                title="Dictate prompt with Voice Mic"
+              >
+                <Mic className={`h-4 w-4 ${isListening ? "animate-bounce" : "text-primary"}`} />
+              </Button>
+              <Button type="submit" disabled={!inputQuery.trim() || isTyping} className="rounded-xl h-11 px-5 font-bold gap-2 bg-primary text-primary-foreground">
+                <span>Send</span> <Send className="h-4 w-4" />
               </Button>
             </form>
           </div>
+
         </Card>
 
-        {/* Right Side Column: Suggested Questions & Recent Conversations */}
-        <div className="lg:col-span-4 space-y-6">
+        {/* Right Column: Suggested Questions & Recent Conversations (4 cols) */}
+        <div className="lg:col-span-4 space-y-6 flex flex-col justify-between h-full">
           {/* Suggested Questions Card */}
           <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-primary" /> Suggested Questions
+                <Lightbulb className="h-4 w-4 text-amber-500" /> Suggested Prompts
               </CardTitle>
-              <CardDescription className="text-xs">Click any query to ask Copilot instantly</CardDescription>
+              <CardDescription className="text-xs">Click any prompt to instantly query AI</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {SUGGESTED_QUESTIONS.map((q, idx) => (
@@ -309,30 +294,28 @@ export default function FinancialCopilot() {
                   onClick={() => handleSendMessage(q)}
                   className="w-full text-left p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-all text-xs font-semibold text-foreground flex items-center justify-between group"
                 >
-                  <span>{q}</span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                  <span>"{q}"</span>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
                 </button>
               ))}
             </CardContent>
           </Card>
 
           {/* Recent Conversations Card */}
-          <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
+          <Card className="shadow-sm border-border/60 rounded-2xl bg-card flex-1 flex flex-col">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4 text-muted-foreground" /> Recent Conversations
+                <MessageSquare className="h-4 w-4 text-primary" /> Conversation History
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-2.5 flex-1">
               {RECENT_CONVERSATIONS.map((conv) => (
-                <div key={conv.id} className="p-3 rounded-xl border border-border/40 bg-card hover:bg-muted/30 transition-colors flex items-center justify-between cursor-pointer">
+                <div key={conv.id} className="p-3 rounded-xl border border-border/40 bg-muted/10 hover:bg-muted/30 transition-colors flex items-center justify-between cursor-pointer">
                   <div className="space-y-0.5">
                     <p className="text-xs font-bold text-foreground">{conv.title}</p>
-                    <p className="text-[10px] text-muted-foreground font-medium">{conv.count} • {conv.date}</p>
+                    <p className="text-[10px] text-muted-foreground font-semibold">{conv.date} • {conv.count}</p>
                   </div>
-                  <Badge variant="outline" className="text-[10px] font-bold text-primary border-primary/20">
-                    View
-                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-bold">Active</Badge>
                 </div>
               ))}
             </CardContent>

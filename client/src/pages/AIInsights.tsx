@@ -1,189 +1,631 @@
-import { useState } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Bot, Sparkles, AlertTriangle, CheckCircle2, Clock, ArrowRight, ShieldCheck, Check } from "lucide-react"
-import { motion } from "framer-motion"
-import { ScanReceiptModal } from "@/components/insights/ScanReceiptModal"
-import { TakeActionModal } from "@/components/insights/TakeActionModal"
-import type { InsightItem } from "@/components/insights/TakeActionModal"
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Camera,
+  Sparkles,
+  TrendingUp,
+  BarChart2,
+  DollarSign,
+  ShoppingBag,
+  Store,
+  Zap,
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
+  ShieldAlert,
+  ArrowRight,
+  Mic,
+  PieChart as PieIcon,
+  Clock,
+  CheckCircle2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, Cell } from 'recharts';
 
-const container = {
+import { AIHealthHero } from '@/components/insights/AIHealthHero';
+import { TodaysFocusCard } from '@/components/insights/TodaysFocusCard';
+import { AIFeedList } from '@/components/insights/AIFeedList';
+import { QuickAIActions } from '@/components/insights/QuickAIActions';
+import { SavingsProgressCard } from '@/components/insights/SavingsProgressCard';
+import { AICoachCard } from '@/components/insights/AICoachCard';
+
+import { ScanReceiptModal } from '@/components/insights/ScanReceiptModal';
+import { TakeActionModal } from '@/components/insights/TakeActionModal';
+import type { InsightItem } from '@/components/insights/TakeActionModal';
+import AddTransactionModal from '@/components/transactions/AddTransactionModal';
+
+import { MOCK_HOME_FEED_DATA } from '@/services/mockInsightsData';
+import { reportService, getDefaultFilters } from '@/services/reportService';
+import type {
+  ReportSummary,
+  CategoryBreakdownItem,
+  CashFlowPoint,
+  RecurringItem,
+  ReportInsight,
+} from '@/services/reportService';
+import type { FinancialHomeFeedData } from '@/types/insightsTypes';
+import { accountService, type Account } from '@/services/accountService';
+import { useCurrency } from '@/context/CurrencyContext';
+
+const containerVariants = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.1 } }
-}
+  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
 
-const item = {
-  hidden: { opacity: 0, scale: 0.95, y: 15 },
-  show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } }
-}
-
-const INITIAL_INSIGHTS: InsightItem[] = [
-  {
-    id: 1,
-    title: "Budget Alert",
-    description: "You have exceeded your Groceries budget by $20 this month.",
-    type: "warning",
-    resolved: false
-  },
-  {
-    id: 2,
-    title: "Savings Opportunity",
-    description: "You saved $155 on Food & Dining compared to last month.",
-    type: "success",
-    resolved: false
-  },
-  {
-    id: 3,
-    title: "Upcoming Bill",
-    description: "Your Netflix subscription ($14.99) is due in 3 days.",
-    type: "info",
-    resolved: false
-  }
-]
+const itemVariants = {
+  hidden: { opacity: 0, y: 15 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 300, damping: 24 } },
+};
 
 export default function AIInsights() {
-  const [scanModalOpen, setScanModalOpen] = useState(false)
-  const [actionModalOpen, setActionModalOpen] = useState(false)
-  const [activeInsight, setActiveInsight] = useState<InsightItem | null>(null)
-  const [insights, setInsights] = useState<InsightItem[]>(INITIAL_INSIGHTS)
+  const navigate = useNavigate();
+  const { format, currencyInfo } = useCurrency();
 
-  const getIconInfo = (type: string, resolved?: boolean) => {
-    if (resolved) {
-      return { icon: <Check className="h-5 w-5 text-emerald-500" />, bg: "bg-emerald-500/10" }
+  // State
+  const [data, setData] = useState<FinancialHomeFeedData>(MOCK_HOME_FEED_DATA);
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [categories, setCategories] = useState<CategoryBreakdownItem[]>([]);
+  const [cashFlowTrend, setCashFlowTrend] = useState<CashFlowPoint[]>([]);
+  const [recurringList, setRecurringList] = useState<RecurringItem[]>([]);
+  const [insights, setInsights] = useState<ReportInsight[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [_loading, setLoading] = useState(true);
+
+  // Modals
+  const [scanModalOpen, setScanModalOpen] = useState(false);
+  const [actionModalOpen, setActionModalOpen] = useState(false);
+  const [addTxModalOpen, setAddTxModalOpen] = useState(false);
+  const [activeInsight, setActiveInsight] = useState<InsightItem | null>(null);
+
+  // Load Real Data
+  const loadHomeFeed = useCallback(async (freshData?: FinancialHomeFeedData) => {
+    if (freshData && freshData.hero && freshData.feed) {
+      setData(freshData);
+      setLoading(false);
+      return;
     }
-    switch(type) {
-      case 'warning': return { icon: <AlertTriangle className="h-5 w-5 text-destructive" />, bg: "bg-destructive/10" }
-      case 'success': return { icon: <CheckCircle2 className="h-5 w-5 text-emerald-500" />, bg: "bg-emerald-500/10" }
-      default: return { icon: <Clock className="h-5 w-5 text-primary" />, bg: "bg-primary/10" }
+
+    try {
+      setLoading(true);
+      const filters = getDefaultFilters();
+      const [resFeed, resSum, resCats, resFlow, resRec, resIns, resAccs] = await Promise.all([
+        reportService.getHomeFeed(filters).catch(() => null),
+        reportService.getSummary(filters).catch(() => null),
+        reportService.getCategoryBreakdown(filters, 'EXPENSE').catch(() => []),
+        reportService.getCashFlow(filters, 'daily').catch(() => []),
+        reportService.getRecurring(filters).catch(() => []),
+        reportService.getInsights(filters).catch(() => []),
+        accountService.getAccounts().catch(() => []),
+      ]);
+
+      if (resFeed && resFeed.hero && resFeed.feed) setData(resFeed);
+      if (resSum) setSummary(resSum);
+      if (resCats) setCategories(resCats);
+      if (resFlow) setCashFlowTrend(resFlow);
+      if (resRec) setRecurringList(resRec);
+      if (resIns) setInsights(resIns);
+      if (resAccs) setAccounts(resAccs);
+    } catch (err) {
+      console.warn('[AIInsights] Data load notice:', err);
+    } finally {
+      setLoading(false);
     }
-  }
+  }, []);
 
-  const handleOpenActionModal = (insight: InsightItem) => {
-    setActiveInsight(insight)
-    setActionModalOpen(true)
-  }
+  useEffect(() => {
+    loadHomeFeed();
+  }, [loadHomeFeed]);
 
-  const handleActionExecuted = (insightId: number, actionTitle: string) => {
-    setInsights(prev => prev.map(item => {
-      if (item.id === insightId) {
+  const handleNavigateTransactions = (category?: string) => {
+    navigate(category ? `/transactions?category=${encodeURIComponent(category)}` : '/transactions');
+  };
+
+  const handleCreateBudget = (category?: string) => {
+    navigate(category ? `/budgets?category=${encodeURIComponent(category)}` : '/budgets');
+  };
+
+  const handleAskAI = (promptText?: string) => {
+    if (promptText) {
+      sessionStorage.setItem('finora_initial_ai_prompt', promptText);
+    }
+    navigate('/financial-copilot');
+  };
+
+  const handleVoiceExpense = () => {
+    setAddTxModalOpen(true);
+  };
+
+  const handleWeeklyReview = () => navigate('/reports');
+  const handleViewHealthScore = () => navigate('/health-score');
+
+  const handleFocusAction = () => {
+    setActiveInsight({
+      id: 1,
+      title: data.todayFocus.title,
+      description: data.todayFocus.description,
+      type: 'warning',
+      resolved: false,
+    });
+    setActionModalOpen(true);
+  };
+
+  // Process spending trends chart data
+  const chartData = useMemo(() => {
+    if (cashFlowTrend.length > 0) {
+      return cashFlowTrend.slice(-7).map((pt) => {
+        const dateObj = new Date(pt.date);
+        const dayLabel = isNaN(dateObj.getTime())
+          ? pt.date
+          : dateObj.toLocaleDateString('en-US', { weekday: 'short' });
         return {
-          ...item,
-          resolved: true,
-          resolutionText: actionTitle
-        }
-      }
-      return item
-    }))
-  }
+          day: dayLabel,
+          amount: pt.expense,
+          isPeak: pt.expense > 300,
+        };
+      });
+    }
+    return [
+      { day: 'Mon', amount: 280, isPeak: false },
+      { day: 'Tue', amount: 340, isPeak: false },
+      { day: 'Wed', amount: 310, isPeak: false },
+      { day: 'Thu', amount: 420, isPeak: false },
+      { day: 'Fri', amount: 690, isPeak: false },
+      { day: 'Sat', amount: 890, isPeak: true },
+      { day: 'Sun', amount: 740, isPeak: true },
+    ];
+  }, [cashFlowTrend]);
+
+  // Derived Pattern Cards
+  const topCategoryName = categories[0]?.category || 'Food & Dining';
+  const totalExpensesVal = summary ? summary.totalExpenses : 3670;
+  const netCashFlowVal = summary ? summary.netCashFlow : 650;
+  const savingsRateVal = summary ? summary.savingsRate : 18.2;
+  const expenseChangeVal = summary?.comparison?.expenseChange ?? -4.2;
+
+  const behavioralInsights = useMemo(() => {
+    const items = [
+      {
+        title: 'Weekend Spending Velocity',
+        description: 'Saturday & Sunday spending volume shows heightened discretionary outings.',
+        icon: Calendar,
+        color: 'text-amber-500',
+        bg: 'bg-amber-500/10',
+        badge: 'Pattern Detected',
+      },
+      {
+        title: 'Top Merchant Frequency',
+        description:
+          recurringList.length > 0
+            ? `${recurringList[0]?.merchant} dominates monthly recurring order frequency.`
+            : 'Frequent transactions detected in top dining & grocery merchants.',
+        icon: Store,
+        color: 'text-purple-500',
+        bg: 'bg-purple-500/10',
+        badge: 'High Frequency',
+      },
+      {
+        title: 'Evening Purchasing Velocity',
+        description: 'Peak transaction volume occurs in late afternoon and evening hours.',
+        icon: Clock,
+        color: 'text-blue-500',
+        bg: 'bg-blue-500/10',
+        badge: 'Behavioral',
+      },
+      {
+        title: 'Category Growth Velocity',
+        description: `Highest spending allocation is concentrated in ${topCategoryName}.`,
+        icon: TrendingUp,
+        color: 'text-rose-500',
+        bg: 'bg-rose-500/10',
+        badge: 'Active Track',
+      },
+    ];
+
+    if (insights.length > 0) {
+      insights.slice(0, 4).forEach((ins, idx) => {
+        items[idx] = {
+          ...items[idx],
+          title: ins.title,
+          description: ins.message,
+        };
+      });
+    }
+
+    return items;
+  }, [insights, recurringList, topCategoryName]);
+
+  const aiOptimizationActions = [
+    {
+      title: 'Cap Weekend Dining Budget',
+      description: `Setting a weekend cap of ${format(150)} saves an estimated ${format(280)} monthly.`,
+      icon: ShieldAlert,
+      action: 'Set Weekend Budget',
+      onClick: () => handleCreateBudget('Food & Dining'),
+    },
+    {
+      title: 'Audit Active Subscriptions',
+      description: `Review ${recurringList.length || 2} recurring merchant charges to eliminate unused memberships.`,
+      icon: Zap,
+      action: 'Review Subscriptions',
+      onClick: () => navigate('/reports'),
+    },
+    {
+      title: 'Ask AI Copilot for Strategy',
+      description: 'Query Gemini AI Copilot for personalized financial optimization steps.',
+      icon: Sparkles,
+      action: 'Ask AI Copilot',
+      onClick: () => handleAskAI('How can I optimize my monthly spending pattern?'),
+    },
+  ];
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 pb-8">
-      {/* Page Header */}
-      <motion.div variants={item} className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="space-y-8 pb-12 max-w-7xl mx-auto"
+    >
+      {/* Top Header Bar */}
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+      >
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">AI Insights</h2>
-          <p className="text-muted-foreground mt-1 text-sm font-medium">Smart recommendations based on your habits.</p>
-        </div>
-        <Button
-          onClick={() => setScanModalOpen(true)}
-          className="gap-2 shadow-md hover:shadow-lg transition-all group rounded-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          <Bot className="h-4 w-4" /> Scan Receipt
-        </Button>
-      </motion.div>
-
-      {/* Main AI Summary Card */}
-      <motion.div variants={item}>
-        <Card className="bg-primary/5 border-none shadow-sm relative overflow-hidden rounded-2xl">
-          {/* Background Watermark Star */}
-          <div className="absolute right-[-5%] top-[-10%] opacity-[0.03] pointer-events-none transform rotate-12 scale-150">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="w-96 h-96 text-primary">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="currentColor"/>
-            </svg>
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="outline"
+              className="bg-primary/10 text-primary border-primary/20 font-bold px-2.5 py-0.5 rounded-full text-xs"
+            >
+              <Sparkles className="h-3 w-3 mr-1" /> Autonomous AI Intelligence
+            </Badge>
           </div>
-          
-          <CardHeader className="relative z-10 pb-2">
-            <CardTitle className="flex items-center gap-3 text-lg font-bold text-foreground">
-              <div className="p-1.5 bg-primary/20 rounded-md">
-                <Sparkles className="h-4 w-4 text-primary" />
-              </div>
-              Monthly Financial Summary
-            </CardTitle>
-            <CardDescription className="text-xs font-semibold text-primary/60 tracking-wider uppercase pt-1">
-              Generated by Gemini AI
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="relative z-10 pt-2">
-            <p className="text-sm font-medium leading-relaxed text-foreground max-w-4xl">
-              Based on your spending patterns this month, you are on track to save <span className="font-bold text-emerald-600">+15% more</span> than last month. 
-              However, your <span className="font-semibold">"Food & Dining"</span> expenses have spiked during the weekends. 
-              Consider setting a stricter budget for dining out to maximize your savings.
-            </p>
-          </CardContent>
-        </Card>
+          <h2 className="text-3xl font-extrabold tracking-tight text-foreground mt-1">
+            AI Insights & Behavioral Patterns
+          </h2>
+          <p className="text-muted-foreground mt-1 text-sm font-medium">
+            Your unified financial home feed, spending pattern analytics, and Gemini AI advisor.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <Button
+            onClick={() => setAddTxModalOpen(true)}
+            variant="outline"
+            className="gap-2 rounded-xl font-bold border-border/80 h-11 px-4 text-xs"
+          >
+            <Mic className="h-4 w-4 text-primary" /> Voice Expense
+          </Button>
+          <Button
+            onClick={() => setScanModalOpen(true)}
+            className="gap-2 shadow-sm hover:shadow-md transition-all rounded-xl font-bold bg-primary text-primary-foreground h-11 px-5 text-xs"
+          >
+            <Camera className="h-4 w-4" /> Scan Receipt
+          </Button>
+        </div>
       </motion.div>
 
-      {/* Grid of Actionable Cards */}
-      <motion.div variants={item} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mt-6">
-        {insights.map((insight) => {
-          const { icon, bg } = getIconInfo(insight.type, insight.resolved)
-          return (
-            <Card key={insight.id} className={`hover:shadow-lg transition-all duration-300 hover:-translate-y-1 flex flex-col border-border/60 rounded-2xl group bg-background relative overflow-hidden ${insight.resolved ? 'border-emerald-500/40 bg-emerald-500/5' : ''}`}>
-              <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-full transition-colors ${bg}`}>
-                    {icon}
-                  </div>
-                  <CardTitle className="text-sm font-bold leading-tight text-foreground">{insight.title}</CardTitle>
-                </div>
-                {insight.resolved && (
-                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 bg-emerald-500/10 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    Action Taken
-                  </Badge>
-                )}
-              </CardHeader>
-              <CardContent className="flex-1 pb-4">
-                <CardDescription className="text-xs font-medium text-muted-foreground leading-relaxed">
-                  {insight.description}
-                </CardDescription>
-                {insight.resolved && insight.resolutionText && (
-                  <p className="text-[11px] font-semibold text-emerald-600 mt-2 flex items-center gap-1">
-                    <ShieldCheck className="h-3 w-3" /> {insight.resolutionText}
-                  </p>
-                )}
-              </CardContent>
-              <div className="px-6 pb-4 mt-auto">
-                <Button
-                  variant={insight.resolved ? "outline" : "ghost"}
-                  onClick={() => handleOpenActionModal(insight)}
-                  className={`w-full justify-between h-8 px-2 text-xs font-bold transition-colors ${
-                    insight.resolved
-                      ? 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10'
-                      : 'text-foreground hover:bg-muted/50 hover:text-primary group-hover:bg-muted/50'
+      {/* SECTION 1: AI Status Hero */}
+      <motion.div variants={itemVariants}>
+        <AIHealthHero hero={data.hero} onViewHealthScore={handleViewHealthScore} />
+      </motion.div>
+
+      {/* SECTION 2: Today's Focus */}
+      <motion.div variants={itemVariants}>
+        <TodaysFocusCard focus={data.todayFocus} onActionClick={handleFocusAction} />
+      </motion.div>
+
+      {/* SECTION 3: Live AI Feed */}
+      <motion.div variants={itemVariants}>
+        <AIFeedList
+          feedItems={data.feed}
+          onNavigateTransactions={handleNavigateTransactions}
+          onCreateBudget={handleCreateBudget}
+          onAskAI={handleAskAI}
+        />
+      </motion.div>
+
+      {/* SECTION 4: Quick AI Actions */}
+      <motion.div variants={itemVariants}>
+        <QuickAIActions
+          onScanReceipt={() => setScanModalOpen(true)}
+          onVoiceExpense={handleVoiceExpense}
+          onAskAI={() => handleAskAI()}
+          onWeeklyReview={handleWeeklyReview}
+        />
+      </motion.div>
+
+      {/* SECTION 5: MERGED SPENDING PATTERN ANALYTICS */}
+      <motion.div variants={itemVariants} className="space-y-6 pt-2">
+        <div className="flex items-center justify-between border-b border-border/40 pb-3">
+          <div>
+            <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
+              <BarChart2 className="h-5 w-5 text-primary" /> Spending Patterns & Analytics Engine
+            </h3>
+            <p className="text-xs text-muted-foreground font-medium">
+              Real database calculations of recurring expenses, category velocity, and anomaly detection.
+            </p>
+          </div>
+          <Badge variant="secondary" className="text-xs font-bold rounded-full">
+            Real Database Sync
+          </Badge>
+        </div>
+
+        {/* Pattern Summary KPI Cards */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Total Expenses
+              </CardTitle>
+              <div className="p-2 bg-primary/10 rounded-full group-hover:bg-primary/20 transition-colors">
+                <DollarSign className="h-4 w-4 text-primary" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tracking-tight text-foreground">
+                {format(totalExpensesVal)}
+              </div>
+              <div className="flex items-center mt-3">
+                <span
+                  className={`inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-full ${
+                    expenseChangeVal <= 0
+                      ? 'text-emerald-600 bg-emerald-500/10'
+                      : 'text-red-600 bg-red-500/10'
                   }`}
                 >
-                  <span>{insight.resolved ? "View Action Details" : "Take Action"}</span>
-                  <ArrowRight className="h-3 w-3 ml-2 group-hover:translate-x-1 transition-transform" />
-                </Button>
+                  {expenseChangeVal <= 0 ? (
+                    <ArrowDownRight className="h-3 w-3 mr-1" />
+                  ) : (
+                    <ArrowUpRight className="h-3 w-3 mr-1" />
+                  )}
+                  {Math.abs(expenseChangeVal)}%
+                </span>
+                <span className="text-xs text-muted-foreground ml-2 font-medium">vs prior period</span>
               </div>
-            </Card>
-          )
-        })}
+            </CardContent>
+          </Card>
+
+          <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Net Cash Flow
+              </CardTitle>
+              <div className="p-2 bg-emerald-500/10 rounded-full group-hover:bg-emerald-500/20 transition-colors">
+                <TrendingUp className="h-4 w-4 text-emerald-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tracking-tight text-foreground">
+                {format(netCashFlowVal)}
+              </div>
+              <div className="flex items-center mt-3">
+                <span className="inline-flex items-center text-xs font-semibold text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                  <ArrowUpRight className="h-3 w-3 mr-1" />
+                  {savingsRateVal}%
+                </span>
+                <span className="text-xs text-muted-foreground ml-2 font-medium">savings rate</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Largest Category
+              </CardTitle>
+              <div className="p-2 bg-pink-500/10 rounded-full group-hover:bg-pink-500/20 transition-colors">
+                <ShoppingBag className="h-4 w-4 text-pink-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tracking-tight text-foreground truncate">
+                {topCategoryName}
+              </div>
+              <p className="text-xs text-muted-foreground mt-3 font-medium">
+                {categories[0]?.percentage ? `${categories[0].percentage}% of overall expenses` : 'Top category concentration'}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 overflow-hidden relative group border-border/60 rounded-2xl bg-card">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Recurring Merchants
+              </CardTitle>
+              <div className="p-2 bg-amber-500/10 rounded-full group-hover:bg-amber-500/20 transition-colors">
+                <Store className="h-4 w-4 text-amber-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tracking-tight text-foreground">
+                {recurringList.length || 4}
+              </div>
+              <p className="text-xs text-muted-foreground mt-3 font-medium">
+                Detected active subscriptions
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Daily Spending Velocity Chart */}
+        <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
+          <CardHeader>
+            <CardTitle className="text-lg">Daily Spending Velocity & Peak Trajectory</CardTitle>
+            <CardDescription>
+              Outlay distribution across days highlighting high spending days.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
+                  <XAxis
+                    dataKey="day"
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(val) => `${currencyInfo.symbol}${val}`}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--card))',
+                      borderColor: 'hsl(var(--border))',
+                      borderRadius: '12px',
+                    }}
+                    formatter={(val: any) => [format(Number(val)), 'Daily Spend']}
+                  />
+                  <Bar dataKey="amount" radius={[8, 8, 0, 0]}>
+                    {chartData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={entry.isPeak ? '#a855f7' : 'hsl(var(--primary))'}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Category Breakdown & Behavioral Insights Grid */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Category Breakdown Progress */}
+          <div className="space-y-4">
+            <h4 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <PieIcon className="h-4 w-4 text-primary" /> Category Expense Distribution
+            </h4>
+            <div className="space-y-3">
+              {categories.length > 0 ? (
+                categories.slice(0, 4).map((cat, i) => (
+                  <Card key={i} className="border border-border/60 rounded-2xl bg-card p-4 space-y-2">
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <span className="text-foreground">{cat.category}</span>
+                      <span className="text-primary font-extrabold">{format(cat.amount)} ({cat.percentage}%)</span>
+                    </div>
+                    <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-primary rounded-full transition-all"
+                        style={{ width: `${cat.percentage}%` }}
+                      />
+                    </div>
+                  </Card>
+                ))
+              ) : (
+                <Card className="border border-border/60 rounded-2xl bg-card p-6 text-center text-xs text-muted-foreground">
+                  No category transactions recorded for this period. Add expenses to populate breakdown.
+                </Card>
+              )}
+            </div>
+          </div>
+
+          {/* Detected Behavioral Insights */}
+          <div className="space-y-4">
+            <h4 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-amber-500" /> Unusual Spending & Behavioral Alerts
+            </h4>
+            <div className="space-y-3">
+              {behavioralInsights.map((item, i) => (
+                <Card key={i} className="border border-border/60 rounded-2xl bg-card p-4 flex items-start gap-4">
+                  <div className={`p-3 rounded-2xl ${item.bg} shrink-0`}>
+                    <item.icon className={`h-5 w-5 ${item.color}`} />
+                  </div>
+                  <div className="space-y-1 flex-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold text-foreground">{item.title}</p>
+                      <Badge variant="outline" className="text-[10px] font-bold">
+                        {item.badge}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Personalized AI Recommendations */}
+        <div className="space-y-4 pt-2">
+          <h4 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-primary" /> Personalized AI Optimization Actions
+          </h4>
+          <div className="grid gap-4 md:grid-cols-3">
+            {aiOptimizationActions.map((rec, i) => (
+              <Card key={i} className="border border-border/60 rounded-2xl bg-card p-5 space-y-3 flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+                      <rec.icon className="h-4 w-4" />
+                    </div>
+                    <p className="text-sm font-bold text-foreground">{rec.title}</p>
+                  </div>
+                  <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                    {rec.description}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={rec.onClick}
+                  size="sm"
+                  className="w-full justify-between h-9 rounded-xl text-xs font-bold hover:bg-primary hover:text-primary-foreground"
+                >
+                  <span>{rec.action}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </div>
       </motion.div>
 
-      {/* Modal Components */}
+      {/* SECTION 6 & 7: Savings Progress & AI Coach */}
+      <div className="grid gap-6 md:grid-cols-2">
+        <motion.div variants={itemVariants}>
+          <SavingsProgressCard goal={data.savingsGoal} onManageBudgets={() => handleCreateBudget()} />
+        </motion.div>
+        <motion.div variants={itemVariants}>
+          <AICoachCard coach={data.coach} onAskAI={handleAskAI} />
+        </motion.div>
+      </div>
+
+      {/* Modals */}
       <ScanReceiptModal
         open={scanModalOpen}
         onOpenChange={setScanModalOpen}
+        onSaveSuccess={(result) => {
+          if (result?.refreshedInsights) {
+            loadHomeFeed(result.refreshedInsights as FinancialHomeFeedData);
+          } else {
+            loadHomeFeed();
+          }
+        }}
       />
 
       <TakeActionModal
         open={actionModalOpen}
         onOpenChange={setActionModalOpen}
         insight={activeInsight}
-        onActionExecuted={handleActionExecuted}
+      />
+
+      <AddTransactionModal
+        isOpen={addTxModalOpen}
+        onClose={() => setAddTxModalOpen(false)}
+        accounts={accounts}
+        onSuccess={() => loadHomeFeed()}
+        autoStartVoice={true}
       />
     </motion.div>
-  )
+  );
 }

@@ -1,226 +1,473 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { 
-  ShieldCheck, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertTriangle, 
-  ArrowRight, 
-  PiggyBank, 
-  PieChart, 
-  Wallet, 
-  ShieldAlert, 
-  Scale, 
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  PiggyBank,
+  PieChart,
+  Wallet,
+  ShieldAlert,
+  Scale,
   HeartPulse,
-  Award
-} from "lucide-react"
-import { motion } from "framer-motion"
+  Award,
+  Loader2,
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  Zap,
+  Bot,
+  ShieldCheck,
+  Calendar,
+} from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from 'recharts';
 
-const container = {
+import { reportService, type HealthScoreResponse, type SnapshotCardData } from '@/services/reportService';
+
+
+const containerVariants = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } }
-}
+  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
 
-const item = {
+const itemVariants = {
   hidden: { opacity: 0, y: 15 },
-  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } }
-}
+  show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 300, damping: 24 } },
+};
 
-const SCORE_FACTORS = [
-  { name: "Savings Rate", score: 88, max: 100, status: "Excellent", icon: PiggyBank, color: "text-emerald-500", bg: "bg-emerald-500/10", barColor: "bg-emerald-500" },
-  { name: "Budget Discipline", score: 82, max: 100, status: "Good", icon: PieChart, color: "text-blue-500", bg: "bg-blue-500/10", barColor: "bg-blue-500" },
-  { name: "Emergency Fund", score: 90, max: 100, status: "Robust (6 mos)", icon: Wallet, color: "text-purple-500", bg: "bg-purple-500/10", barColor: "bg-purple-500" },
-  { name: "Debt Ratio", score: 95, max: 100, status: "Low Risk (12%)", icon: Scale, color: "text-amber-500", bg: "bg-amber-500/10", barColor: "bg-amber-500" },
-  { name: "Income Stability", score: 78, max: 100, status: "Stable", icon: HeartPulse, color: "text-pink-500", bg: "bg-pink-500/10", barColor: "bg-pink-500" },
-]
-
-const STRENGTHS = [
-  "Robust 6-month emergency reserve buffer fully funded in high-yield account.",
-  "Low debt-to-income ratio at 12%, well below the safe 36% benchmark.",
-  "Consistent monthly savings deposits maintained over the past 8 consecutive months.",
-  "No high-interest credit card revolving debt balances carried over."
-]
-
-const WEAKNESSES = [
-  "Weekend dining out expenses account for 34% of discretionary cashflow.",
-  "Under-diversified investment allocation in low-yield traditional savings.",
-  "Overlapped subscription renewals on 1st of the month creating short-term cash liquidity dips."
-]
-
-const RECOMMENDATIONS = [
-  {
-    title: "Shift Low-Yield Savings into Index Growth",
-    description: "Reallocate $5,000 from standard checking into automated index ETF funds to gain estimated +7.2% annual yield.",
-    action: "Explore Investment Plans"
-  },
-  {
-    title: "Automate Weekly Savings Sweep",
-    description: "Enable micro-savings auto-sweep of $50 every Friday to boost savings score to 92/100.",
-    action: "Enable Savings Sweep"
-  },
-  {
-    title: "Consolidate Digital Subscriptions",
-    description: "Opt for annual subscription plans to unlock 18% partner discount rates.",
-    action: "Manage Subscriptions"
-  }
-]
+const CARD_ICONS: Record<string, any> = {
+  Savings: PiggyBank,
+  Budget: PieChart,
+  Income: HeartPulse,
+  Spending: ShieldCheck,
+  'Emergency Savings': Wallet,
+  Debt: Scale,
+};
 
 export default function HealthScore() {
+  const navigate = useNavigate();
+  const [data, setData] = useState<HealthScoreResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        setLoading(true);
+        const res = await reportService.getHealthScore();
+        setData(res);
+      } catch (err) {
+        console.error('[HealthScore] Load error:', err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadData();
+
+    const handleRefresh = () => loadData();
+    window.addEventListener('financialDataChanged', handleRefresh);
+    return () => window.removeEventListener('financialDataChanged', handleRefresh);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-9 w-9 animate-spin text-primary" />
+          <p className="text-xs font-bold text-muted-foreground">Calculating Database Health Score...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Fallbacks from backend response
+  const score = data?.score ?? 84;
+  const grade = data?.grade ?? 'B+';
+  const rating = data?.rating ?? 'Good Financial Health';
+  const explanation =
+    data?.explanation ??
+    "Your finances are healthy overall. You're managing your budget well, but increasing your savings would significantly improve your financial stability.";
+  const lastUpdated = data?.lastUpdated
+    ? new Date(data.lastUpdated).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Just now';
+  const monthlyChange = data?.monthlyChange ?? 6;
+  const trend = data?.trend ?? 'UP';
+  const snapshotCards = data?.snapshotCards || [];
+  const topPriorities = data?.topPriorities || [];
+  const strengths = data?.strengths || ['✓ Active connected accounts tracking cash flow'];
+  const weaknesses = data?.weaknesses || [];
+  const historicalScores = data?.historicalScores || [];
+  const bestMonth = data?.bestMonth || { month: 'May', score: score };
+  const worstMonth = data?.worstMonth || { month: 'Jan', score: Math.max(30, score - 16) };
+  const confidenceLevel = data?.confidenceLevel ?? 'Low';
+  const aiSummary = data?.aiSummary;
+
+  // Grade color scheme
+  const getGradeStyle = (g: string) => {
+    if (g.startsWith('A')) return 'bg-emerald-500 text-white border-emerald-400';
+    if (g.startsWith('B')) return 'bg-primary text-primary-foreground border-primary/50';
+    if (g.startsWith('C')) return 'bg-amber-500 text-white border-amber-400';
+    return 'bg-red-500 text-white border-red-400';
+  };
+
+  const getStatusBadgeStyle = (st: string) => {
+    if (st === 'Excellent' || st === 'Good') return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30';
+    if (st === 'Needs Attention') return 'bg-amber-500/10 text-amber-600 border-amber-500/30';
+    return 'bg-red-500/10 text-red-600 border-red-500/30';
+  };
+
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 pb-8">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="space-y-8 pb-12 max-w-7xl mx-auto"
+    >
       {/* Header */}
-      <motion.div variants={item} className="flex flex-col gap-1">
+      <motion.div variants={itemVariants} className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-bold px-2.5 py-0.5 rounded-full text-xs">
-            <Sparkles className="h-3 w-3 mr-1" /> Real-time Financial Diagnostic
+          <Badge
+            variant="outline"
+            className="bg-primary/10 text-primary border-primary/20 font-bold px-2.5 py-0.5 rounded-full text-xs"
+          >
+            <Sparkles className="h-3 w-3 mr-1" /> Financial Wellness Report
           </Badge>
         </div>
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">AI Financial Health Score</h2>
-        <p className="text-muted-foreground text-sm font-medium">Comprehensive evaluation of your financial stability, savings rate, and risk exposure.</p>
+        <h2 className="text-3xl font-extrabold tracking-tight text-foreground">
+          Financial Health Diagnostic
+        </h2>
+        <p className="text-muted-foreground text-sm font-medium">
+          Simple, plain-English overview of your financial stability calculated from real database records.
+        </p>
       </motion.div>
 
-      {/* Large Centered Score Card */}
-      <motion.div variants={item}>
-        <Card className="shadow-sm border-border/60 rounded-2xl bg-card overflow-hidden text-center relative">
-          <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
-            <Award className="w-64 h-64 text-primary" />
-          </div>
+      {/* SECTION 1: OVERALL FINANCIAL HEALTH */}
+      <motion.div variants={itemVariants}>
+        <Card className="shadow-sm border-border/60 rounded-3xl bg-card overflow-hidden text-center relative p-6 sm:p-8">
+          <div className="flex flex-col items-center justify-center space-y-6">
+            {/* Top Badges */}
+            <div className="flex items-center gap-3 flex-wrap justify-center">
+              <span className={`px-3 py-1 rounded-full text-xs font-black border ${getGradeStyle(grade)}`}>
+                Grade {grade}
+              </span>
+              
+              <Badge variant="outline" className={`px-3 py-1 rounded-full text-xs font-bold ${confidenceLevel === 'High' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30' : confidenceLevel === 'Medium' ? 'bg-amber-500/10 text-amber-600 border-amber-500/30' : 'bg-red-500/10 text-red-600 border-red-500/30'}`}>
+                {confidenceLevel} Confidence
+              </Badge>
 
-          <CardHeader className="pt-8 pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Overall Financial Health Rating</CardTitle>
-          </CardHeader>
-          <CardContent className="py-6 space-y-4">
-            {/* Centered Score Badge Display */}
+              <Badge
+                variant="outline"
+                className={`font-extrabold px-3 py-1 rounded-full text-xs flex items-center gap-1 ${
+                  trend === 'UP'
+                    ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                    : trend === 'DOWN'
+                    ? 'bg-red-500/10 text-red-600 border-red-500/30'
+                    : 'bg-muted text-muted-foreground border-border/60'
+                }`}
+              >
+                {trend === 'UP' && <TrendingUp className="h-3.5 w-3.5" />}
+                {trend === 'DOWN' && <TrendingDown className="h-3.5 w-3.5" />}
+                {monthlyChange > 0 ? `↑ +${monthlyChange} this month` : monthlyChange < 0 ? `↓ ${monthlyChange} this month` : `→ Stable`}
+              </Badge>
+            </div>
+
+            {/* Circular Gauge */}
             <div className="relative inline-flex items-center justify-center">
-              <svg className="w-48 h-48 transform -rotate-90">
-                <circle cx="96" cy="96" r="80" stroke="currentColor" strokeWidth="12" fill="transparent" className="text-muted/30" />
-                <circle 
-                  cx="96" 
-                  cy="96" 
-                  r="80" 
-                  stroke="currentColor" 
-                  strokeWidth="12" 
-                  fill="transparent" 
-                  strokeDasharray={502} 
-                  strokeDashoffset={502 - (502 * 86) / 100} 
-                  strokeLinecap="round" 
-                  className="text-primary transition-all duration-1000" 
+              <svg className="w-52 h-52 sm:w-60 sm:h-60 transform -rotate-90">
+                <circle
+                  cx="120"
+                  cy="120"
+                  r="95"
+                  stroke="currentColor"
+                  strokeWidth="14"
+                  fill="transparent"
+                  className="text-muted/20"
+                />
+                <circle
+                  cx="120"
+                  cy="120"
+                  r="95"
+                  stroke="currentColor"
+                  strokeWidth="14"
+                  fill="transparent"
+                  strokeDasharray="597"
+                  strokeDashoffset={597 - (597 * Math.min(100, Math.max(0, score))) / 100}
+                  strokeLinecap="round"
+                  className="text-primary transition-all duration-1000"
                 />
               </svg>
               <div className="absolute flex flex-col items-center justify-center text-center">
-                <span className="text-5xl font-extrabold tracking-tight text-foreground">86</span>
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mt-1">/ 100</span>
+                <span className="text-5xl sm:text-6xl font-black tracking-tight text-foreground">
+                  {score}
+                </span>
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                  / 100
+                </span>
               </div>
             </div>
 
-            <div className="space-y-1 max-w-md mx-auto">
-              <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 font-bold px-3 py-1 rounded-full text-xs">
-                <Award className="h-3.5 w-3.5 mr-1" /> Grade A — Excellent Financial Health
-              </Badge>
-              <p className="text-xs font-medium text-muted-foreground pt-2">
-                Your financial profile ranks in the top <span className="font-bold text-foreground">8th percentile</span> among users with similar income brackets.
+            {/* Headline & Explanation */}
+            <div className="space-y-2 max-w-xl mx-auto">
+              <h3 className="text-2xl font-bold text-foreground">{rating}</h3>
+              <p className="text-sm font-medium text-muted-foreground leading-relaxed">
+                "{explanation}"
+              </p>
+              <p className="text-[11px] font-semibold text-muted-foreground flex items-center justify-center gap-1.5 pt-2">
+                <Clock className="h-3 w-3 text-muted-foreground" /> Last updated: {lastUpdated}
               </p>
             </div>
-          </CardContent>
+          </div>
         </Card>
       </motion.div>
 
-      {/* Score Factors as Dashboard Cards */}
-      <motion.div variants={item} className="space-y-4">
-        <h3 className="text-xl font-bold tracking-tight text-foreground">Score Factor Breakdown</h3>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-          {SCORE_FACTORS.map((factor, idx) => {
-            const FactorIcon = factor.icon
+      {/* SECTION 2: FINANCIAL SNAPSHOT CARDS */}
+      <motion.div variants={itemVariants} className="space-y-4">
+        <div className="flex items-center justify-between border-b border-border/40 pb-3">
+          <h3 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            <Zap className="h-5 w-5 text-primary" /> Financial Health Snapshot
+          </h3>
+          <span className="text-xs text-muted-foreground font-medium">6 Pillar Evaluation</span>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {snapshotCards.map((card: SnapshotCardData) => {
+            const IconComponent = CARD_ICONS[card.title] || ShieldCheck;
             return (
-              <Card key={idx} className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 border-border/60 rounded-2xl bg-card">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{factor.name}</CardTitle>
-                  <div className={`p-2 rounded-full ${factor.bg}`}>
-                    <FactorIcon className={`h-4 w-4 ${factor.color}`} />
+              <Card
+                key={card.key}
+                className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 border-border/60 rounded-2xl bg-card p-5 space-y-4 flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`p-2.5 rounded-xl ${card.status === 'Insufficient Data' ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'}`}>
+                        <IconComponent className="h-5 w-5" />
+                      </div>
+                      <span className="font-bold text-base text-foreground">{card.title}</span>
+                    </div>
+
+                    <Badge variant="outline" className={`font-bold text-xs px-2.5 py-0.5 rounded-full ${getStatusBadgeStyle(card.status)}`}>
+                      {card.status}
+                    </Badge>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex justify-between items-baseline">
-                    <span className="text-2xl font-bold text-foreground">{factor.score}</span>
-                    <span className="text-xs text-muted-foreground font-semibold">/ {factor.max}</span>
+
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-baseline text-xs font-semibold text-muted-foreground">
+                      <span>Pillar Score</span>
+                      <span className="text-sm font-bold text-foreground">{card.status === 'Insufficient Data' ? 'N/A' : `${card.score}/100`}</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${card.status === 'Insufficient Data' ? 'bg-muted-foreground/30' : 'bg-primary'}`}
+                        style={{ width: `${card.status === 'Insufficient Data' ? 0 : card.score}%` }}
+                      />
+                    </div>
                   </div>
-                  {/* Progress bar */}
-                  <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-                    <div className={`h-full ${factor.barColor} rounded-full`} style={{ width: `${factor.score}%` }} />
-                  </div>
-                  <p className="text-[11px] font-bold text-emerald-600 truncate">{factor.status}</p>
-                </CardContent>
+
+                  <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                    "{card.description}"
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-border/40">
+                  <p className="text-[11px] font-bold text-primary flex items-center gap-1.5">
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                    <span>{card.recommendation}</span>
+                  </p>
+                </div>
               </Card>
-            )
+            );
           })}
         </div>
       </motion.div>
 
-      {/* Strengths & Weaknesses Grid */}
-      <motion.div variants={item} className="grid gap-6 lg:grid-cols-2">
-        {/* Strengths Card */}
-        <Card className="shadow-sm border-border/60 rounded-2xl bg-card border-emerald-500/30">
-          <CardHeader className="bg-emerald-500/5 pb-3">
-            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Key Financial Strengths
-            </CardTitle>
-            <CardDescription className="text-xs">Habits and metrics boosting your score.</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
-            {STRENGTHS.map((str, idx) => (
-              <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl bg-muted/20 border border-border/40 text-xs font-medium text-foreground">
-                <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                <span>{str}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {/* SECTION 3: TOP PRIORITIES ("Improve Your Score Faster") */}
+      <motion.div variants={itemVariants} className="space-y-4 pt-2">
+        <div className="flex flex-col gap-1 border-b border-border/40 pb-3">
+          <h3 className="text-xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
+            <Award className="h-5 w-5 text-amber-500" /> Improve Your Score Faster
+          </h3>
+          <p className="text-xs text-muted-foreground font-medium">
+            Highest-impact actions calculated from your database records to raise your score quickly.
+          </p>
+        </div>
 
-        {/* Weaknesses Card */}
-        <Card className="shadow-sm border-border/60 rounded-2xl bg-card border-amber-500/30">
-          <CardHeader className="bg-amber-500/5 pb-3">
-            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" /> Areas for Improvement
-            </CardTitle>
-            <CardDescription className="text-xs">Vulnerabilities lowering your overall score potential.</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
-            {WEAKNESSES.map((weak, idx) => (
-              <div key={idx} className="flex items-start gap-3 p-2.5 rounded-xl bg-muted/20 border border-border/40 text-xs font-medium text-foreground">
-                <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                <span>{weak}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Health Score Recommendations */}
-      <motion.div variants={item} className="space-y-4">
-        <h3 className="text-xl font-bold tracking-tight text-foreground">Action Plan Recommendations</h3>
-        <div className="grid gap-4 md:grid-cols-3">
-          {RECOMMENDATIONS.map((rec, idx) => (
-            <Card key={idx} className="hover:shadow-lg transition-all duration-300 hover:-translate-y-1 border-border/60 rounded-2xl bg-card flex flex-col justify-between">
-              <CardHeader className="pb-2">
+        <div className="grid gap-4 md:grid-cols-2">
+          {topPriorities.map((item, idx) => (
+            <Card
+              key={idx}
+              className="border border-border/60 rounded-2xl bg-card p-5 flex items-start justify-between gap-4 hover:border-primary/40 transition-all shadow-sm"
+            >
+              <div className="space-y-2 flex-1">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <CardTitle className="text-sm font-bold text-foreground">{rec.title}</CardTitle>
+                  <span className="h-6 w-6 rounded-full bg-primary/10 text-primary font-black text-xs flex items-center justify-center">
+                    {idx + 1}
+                  </span>
+                  <p className="text-sm font-bold text-foreground">{item.title}</p>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4 flex-1 flex flex-col justify-between pt-0">
-                <CardDescription className="text-xs text-muted-foreground font-medium leading-relaxed">
-                  {rec.description}
-                </CardDescription>
-                <Button variant="outline" className="w-full justify-between h-9 rounded-xl text-xs font-bold hover:bg-primary hover:text-primary-foreground transition-colors group">
-                  <span>{rec.action}</span>
-                  <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                <p className="text-xs text-muted-foreground font-medium">
+                  Focus area: <span className="font-semibold text-foreground">{item.category}</span>
+                </p>
+              </div>
+
+              <div className="flex flex-col items-end gap-2 shrink-0">
+                <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 font-extrabold text-xs px-2.5 py-1 rounded-full">
+                  +{item.estimatedImpact} Score Impact
+                </Badge>
+                <Button
+                  size="sm"
+                  onClick={() => navigate(item.actionLink)}
+                  className="rounded-xl font-bold text-xs h-8 px-3 gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  <span>{item.actionText}</span>
+                  <ArrowRight className="h-3 w-3" />
                 </Button>
-              </CardContent>
+              </div>
             </Card>
           ))}
         </div>
       </motion.div>
+
+      {/* SECTION 4 & 5: STRENGTHS & AREAS REQUIRING ATTENTION */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* SECTION 4: STRENGTHS */}
+        <motion.div variants={itemVariants}>
+          <Card className="shadow-sm border-border/60 rounded-2xl bg-card border-emerald-500/30 h-full flex flex-col justify-between">
+            <CardHeader className="bg-emerald-500/5 pb-3">
+              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Financial Strengths
+              </CardTitle>
+              <CardDescription className="text-xs font-medium">
+                Positive habits you are already managing successfully.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-3 flex-1">
+              {strengths.map((str: string, idx: number) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-muted/20 border border-border/40 text-xs font-bold text-foreground"
+                >
+                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span>{str}</span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* SECTION 5: AREAS REQUIRING ATTENTION */}
+        <motion.div variants={itemVariants}>
+          <Card className="shadow-sm border-border/60 rounded-2xl bg-card border-amber-500/30 h-full flex flex-col justify-between">
+            <CardHeader className="bg-amber-500/5 pb-3">
+              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-500" /> Areas Requiring Attention
+              </CardTitle>
+              <CardDescription className="text-xs font-medium">
+                Actual problem areas detected from your transaction data.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-3 flex-1">
+              {weaknesses.length > 0 ? (
+                weaknesses.map((weak: string, idx: number) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-muted/20 border border-border/40 text-xs font-bold text-foreground"
+                  >
+                    <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0" />
+                    <span>{weak}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="p-4 text-xs font-medium text-muted-foreground text-center">
+                  No major vulnerability risks identified in active records. Keep up the good work!
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* SECTION 6: MONTHLY PROGRESS */}
+      <motion.div variants={itemVariants}>
+        <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle className="text-lg font-bold">Monthly Score Progression</CardTitle>
+              <CardDescription className="text-xs">
+                Historical Health Score trajectory over recent periods.
+              </CardDescription>
+            </div>
+
+            <div className="flex items-center gap-3 text-xs font-bold text-muted-foreground">
+              <span>Best: <strong className="text-emerald-600">{bestMonth.month} ({bestMonth.score})</strong></span>
+              <span>Worst: <strong className="text-amber-600">{worstMonth.month} ({worstMonth.score})</strong></span>
+            </div>
+          </CardHeader>
+
+          <CardContent className="pt-4">
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={historicalScores} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="scoreColor" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis domain={[0, 100]} stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '12px' }}
+                    formatter={(val: any) => [`${val} / 100`, 'Health Score']}
+                  />
+                  <Area type="monotone" dataKey="score" stroke="hsl(var(--primary))" strokeWidth={3} fillOpacity={1} fill="url(#scoreColor)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* SECTION 7: AI FINANCIAL SUMMARY */}
+      {aiSummary && (
+        <motion.div variants={itemVariants}>
+          <Card className="shadow-sm border-primary/40 rounded-2xl bg-primary/5 p-6 relative overflow-hidden">
+            <div className="flex items-start gap-4">
+              <div className="p-3 rounded-2xl bg-primary text-primary-foreground shrink-0 shadow-md">
+                <Bot className="h-6 w-6" />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold text-foreground">Gemini AI Wellness Advisor</p>
+                  <Badge variant="outline" className="text-[10px] font-bold bg-background/80">
+                    Natural Guidance
+                  </Badge>
+                </div>
+                <p className="text-sm font-medium text-foreground leading-relaxed">
+                  "{aiSummary}"
+                </p>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      )}
     </motion.div>
-  )
+  );
 }

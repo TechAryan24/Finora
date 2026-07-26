@@ -23,11 +23,13 @@ import {
   Zap,
   Cpu,
   Gift,
-  Star
+  Star,
+  LayoutDashboard,
 } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { motion } from "framer-motion"
 import { PageTransition } from "@/components/layout/PageTransition"
+import { useAuth } from "@/hooks/useAuth"
 
 const container = {
   hidden: { opacity: 0 },
@@ -97,6 +99,7 @@ const PRICING_PLANS = [
 
 export default function Home() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly")
+  const { isAuthenticated, user, dbUser } = useAuth()
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id)
@@ -121,7 +124,7 @@ export default function Home() {
 
       {/* Top Header Navigation */}
       <header className="px-6 lg:px-16 h-20 flex items-center justify-between sticky top-0 z-50 bg-white/80 dark:bg-background/80 backdrop-blur-md border-b border-slate-200/60 dark:border-border/40 transition-all">
-        <Link className="flex items-center gap-3 group" to="/">
+        <Link className="flex items-center gap-3 group" to={isAuthenticated ? "/dashboard" : "/"}>
           <div className="bg-[#635BFF] p-2.5 rounded-xl transition-transform group-hover:scale-105 shadow-md shadow-[#635BFF]/25 flex items-center justify-center">
             <Wallet className="h-5 w-5 text-white" />
           </div>
@@ -137,6 +140,7 @@ export default function Home() {
             Home
             <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-[#635BFF] rounded-full" />
           </button>
+
           <button 
             onClick={() => scrollToSection("features")}
             className="text-sm font-semibold text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground transition-colors cursor-pointer"
@@ -156,16 +160,47 @@ export default function Home() {
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <ThemeToggle />
-          <Link to="/login" className="text-sm font-semibold text-slate-700 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground px-4 py-2 rounded-xl border border-slate-200 dark:border-border hidden sm:block">
-            Log In
-          </Link>
-          <Link to="/register">
-            <Button className="shadow-lg shadow-[#635BFF]/30 hover:shadow-[#635BFF]/40 transition-all rounded-xl px-6 font-bold bg-[#635BFF] hover:bg-[#5249E0] text-white">
-              Get Started
-            </Button>
-          </Link>
+          
+          {isAuthenticated ? (
+            <div className="flex items-center gap-3">
+              <Link to="/dashboard">
+                <Button className="shadow-lg shadow-[#635BFF]/30 hover:shadow-[#635BFF]/40 transition-all rounded-xl px-5 font-bold bg-[#635BFF] hover:bg-[#5249E0] text-white flex items-center gap-2 text-xs sm:text-sm">
+                  <LayoutDashboard className="h-4 w-4" />
+                  <span>Dashboard</span>
+                </Button>
+              </Link>
+              
+              {/* Active Profile Avatar Icon */}
+              <Link to="/dashboard" title={`Logged in as ${dbUser?.name || user?.email}`}>
+                <div className="flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-slate-100 dark:bg-muted border border-slate-200 dark:border-border hover:bg-purple-50 dark:hover:bg-purple-500/10 transition-all group">
+                  <div className="w-8 h-8 rounded-lg bg-[#635BFF] text-white flex items-center justify-center font-extrabold text-sm shadow-sm group-hover:scale-105 transition-transform">
+                    {(dbUser?.name || user?.email || 'U').charAt(0).toUpperCase()}
+                  </div>
+                  <div className="hidden lg:flex flex-col text-left leading-tight">
+                    <span className="text-xs font-bold text-slate-900 dark:text-foreground truncate max-w-[110px]">
+                      {dbUser?.name || user?.email?.split('@')[0]}
+                    </span>
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Active
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </div>
+          ) : (
+            <>
+              <Link to="/login" className="text-sm font-semibold text-slate-700 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground px-4 py-2 rounded-xl border border-slate-200 dark:border-border hidden sm:block">
+                Log In
+              </Link>
+              <Link to="/register">
+                <Button className="shadow-lg shadow-[#635BFF]/30 hover:shadow-[#635BFF]/40 transition-all rounded-xl px-6 font-bold bg-[#635BFF] hover:bg-[#5249E0] text-white">
+                  Get Started
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       </header>
       
@@ -233,14 +268,14 @@ export default function Home() {
 
                 {/* Hero CTA Buttons */}
                 <motion.div variants={item} className="flex flex-col sm:flex-row gap-4 pt-2 items-center">
-                  <Link to="/register">
+                  <Link to={isAuthenticated ? "/dashboard" : "/register"}>
                     <Button size="lg" className="h-13 px-8 shadow-xl shadow-[#635BFF]/35 hover:shadow-[#635BFF]/45 transition-all text-base rounded-2xl font-bold bg-[#635BFF] hover:bg-[#5249E0] text-white flex items-center gap-2">
-                      Start Free Trial <ArrowRight className="h-5 w-5 ml-1" />
+                      {isAuthenticated ? "Go to Dashboard" : "Start Free Trial"} <ArrowRight className="h-5 w-5 ml-1" />
                     </Button>
                   </Link>
-                  <Link to="/login">
+                  <Link to={isAuthenticated ? "/dashboard" : "/login"}>
                     <Button variant="outline" size="lg" className="h-13 px-7 text-base rounded-2xl font-bold border-slate-200 dark:border-border bg-white dark:bg-card shadow-sm hover:bg-slate-50 dark:hover:bg-muted text-slate-800 dark:text-foreground flex items-center gap-2.5">
-                      View Demo <div className="p-1 rounded-full border border-slate-300 dark:border-border flex items-center justify-center"><Play className="h-3 w-3 fill-slate-700 dark:fill-foreground ml-0.5" /></div>
+                      {isAuthenticated ? "Open Dashboard" : "View Demo"} <div className="p-1 rounded-full border border-slate-300 dark:border-border flex items-center justify-center"><Play className="h-3 w-3 fill-slate-700 dark:fill-foreground ml-0.5" /></div>
                     </Button>
                   </Link>
                 </motion.div>
@@ -606,7 +641,7 @@ export default function Home() {
                         </div>
 
                         <div className="pt-6">
-                          <Link to="/register">
+                          <Link to={isAuthenticated ? "/dashboard" : "/register"}>
                             <Button 
                               variant={plan.buttonVariant} 
                               className={`w-full rounded-2xl font-bold h-12 text-sm transition-all ${
@@ -615,7 +650,7 @@ export default function Home() {
                                   : 'border-slate-200 dark:border-border hover:bg-slate-50 dark:hover:bg-muted'
                               }`}
                             >
-                              {plan.cta}
+                              {isAuthenticated ? "Go to Dashboard" : plan.cta}
                             </Button>
                           </Link>
                         </div>
@@ -645,9 +680,9 @@ export default function Home() {
               <span className="text-xs font-semibold text-purple-100 hidden lg:inline">
                 Join 60K+ users already taking control of their finances.
               </span>
-              <Link to="/register" className="w-full sm:w-auto">
+              <Link to={isAuthenticated ? "/dashboard" : "/register"} className="w-full sm:w-auto">
                 <Button size="lg" className="w-full sm:w-auto h-12 px-7 rounded-2xl font-bold bg-white text-[#635BFF] hover:bg-purple-50 shadow-lg text-sm">
-                  Get Started Now <ArrowRight className="h-4 w-4 ml-1.5" />
+                  {isAuthenticated ? "Go to Dashboard" : "Get Started Now"} <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Button>
               </Link>
             </div>
