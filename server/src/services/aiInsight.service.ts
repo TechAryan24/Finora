@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { geminiService } from './gemini.service';
 import { RuleOutput } from './ruleEngine.service';
 import { CategoryBudgetInfo } from './financialAnalytics.service';
 
@@ -75,11 +75,7 @@ export class AIInsightService {
     // ── 1. Generative AI Engine Integration (Google Gemini) ─────────────────────
     if (apiKey && apiKey.trim() !== '' && apiKey !== 'your_gemini_api_key_here') {
       try {
-        const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
-        console.log(`[AIInsightService] Generating Home Feed via Google Gemini Generative AI (Model: ${modelName})...`);
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: modelName });
-
+        console.log(`[AIInsightService] Generating Home Feed via Google Gemini Generative AI (Model: ${geminiService.getModelName()})...`);
         const firstName = userName ? userName.split(' ')[0] : 'User';
         const prompt = `
 You are Finora's AI Financial Coach and Home Feed Intelligence Engine powered by Generative AI.
@@ -101,7 +97,7 @@ ${JSON.stringify(budgets, null, 2)}
 
 INSTRUCTIONS:
 Generate a personalized, highly accurate financial intelligence home feed.
-Return ONLY a valid raw JSON string matching the following JSON structure (do not wrap in markdown code blocks, return strictly raw JSON):
+Return ONLY a valid raw JSON string matching the following JSON structure:
 {
   "hero": {
     "greeting": "Good Morning 👋",
@@ -161,10 +157,8 @@ Return ONLY a valid raw JSON string matching the following JSON structure (do no
 }
 `;
 
-        const result = await model.generateContent(prompt);
-        const rawText = result.response.text().trim();
-        const jsonText = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
-        const parsed = JSON.parse(jsonText) as AIHomeFeedResponse;
+        const rawText = await geminiService.generateText(prompt, 'AIInsightService');
+        const parsed = geminiService.extractJSON(rawText) as AIHomeFeedResponse;
 
         if (parsed && parsed.hero && parsed.todayFocus && Array.isArray(parsed.feed)) {
           return parsed;

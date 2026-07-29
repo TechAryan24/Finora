@@ -35,6 +35,11 @@ model User {
   merchantProfiles MerchantProfile[]
   receiptScans    ReceiptScan[]
   healthScoreSnapshots HealthScoreSnapshot[]
+  conversations   Conversation[]
+  goals           Goal[]
+  aiToolLogs      AiToolLog[]
+  aiAnalytics     AiAnalytics[]
+  notifications   Notification[]
 
   @@map("users") // Maps model name to lowercase "users" table in public schema
 }
@@ -252,3 +257,141 @@ model HealthScoreSnapshot {
   @@index([userId])
   @@map("health_score_snapshots")
 }
+
+/// AI Financial Copilot Conversations
+model Conversation {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title        String    @default("New Financial Inquiry")
+  summary      String?   // Auto-generated summary of long conversation
+  isArchived   Boolean   @default(false)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  messages     Message[]
+  aiToolLogs   AiToolLog[]
+  aiAnalytics  AiAnalytics[]
+
+  @@index([userId])
+  @@map("conversations")
+}
+
+/// Messages within AI Conversations
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  role           String       // "user" | "assistant" | "system" | "tool"
+  content        String
+  insights       Json?        // Key bullet points / summary chips extracted
+  toolCalls      Json?        // Tools invoked during response creation
+  toolResults    Json?        // Execution results of invoked tools
+  tokensUsed     Int          @default(0)
+  feedback       Int?         // 1 (thumbs up), -1 (thumbs down)
+  feedbackReason String?
+
+  createdAt      DateTime     @default(now())
+
+  aiToolLogs     AiToolLog[]
+  aiAnalytics    AiAnalytics[]
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+/// Financial Savings & Spending Goals
+model Goal {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title         String
+  targetAmount  Float
+  currentAmount Float     @default(0)
+  category      String    @default("General")
+  targetDate    DateTime?
+  isCompleted   Boolean   @default(false)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("goals")
+}
+
+/// Logs of AI Tool Execution for Audit and Debugging
+model AiToolLog {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  messageId      String?
+  message        Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  toolName       String
+  inputArgs      Json?
+  outputResult   Json?
+  durationMs     Int           @default(0)
+  status         String        @default("SUCCESS") // SUCCESS | FAILED
+  error          String?
+
+  createdAt      DateTime      @default(now())
+
+  @@index([userId])
+  @@index([toolName])
+  @@map("ai_tool_logs")
+}
+
+/// AI Token Usage & Latency Analytics
+model AiAnalytics {
+  id               String        @id @default(uuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId   String?
+  conversation     Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  messageId        String?
+  message          Message?      @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  intent           String?
+  promptTokens     Int           @default(0)
+  completionTokens Int           @default(0)
+  totalTokens      Int           @default(0)
+  latencyMs        Int           @default(0)
+  costEstimate     Float         @default(0)
+
+  createdAt        DateTime      @default(now())
+
+  @@index([userId])
+  @@map("ai_analytics")
+}
+
+/// Notification Type Enum
+enum NotificationType {
+  BUDGET_ALERT
+  LARGE_EXPENSE
+  WEEKLY_SUMMARY
+  HEALTH_SCORE
+  SYSTEM
+}
+
+/// Notification Model
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType @default(SYSTEM)
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+  @@map("notifications")
+}
+

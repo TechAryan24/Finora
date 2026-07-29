@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient"
+import { supabase } from "@/lib/supabase"
 
 export interface UserProfileResponse {
   success: boolean
@@ -48,10 +49,15 @@ export const settingsService = {
   },
 
   /**
-   * Update Profile Avatar URL
+   * Update Profile Avatar URL (Database & Auth Metadata Sync)
    */
   async updateAvatar(avatarUrl: string) {
     const response = await apiClient.patch("/user/avatar", { avatarUrl })
+    try {
+      await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } })
+    } catch (err) {
+      console.warn("Supabase user metadata avatar sync warning:", err)
+    }
     return response.data
   },
 

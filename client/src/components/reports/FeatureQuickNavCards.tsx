@@ -9,36 +9,36 @@ export default function FeatureQuickNavCards() {
   const features = [
     {
       title: 'Spending Forecast',
-      description: 'Predictive 6-month cashflow & spending trajectory',
+      description: 'See projected cash flow & spending trajectory',
       icon: LineChart,
       color: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
       link: '/spending-forecast',
-      cta: 'Open Spending Forecast',
+      cta: 'View Forecast',
     },
     {
       title: 'AI Insights & Patterns',
-      description: 'Unified intelligence feed & deep spending pattern analysis',
+      description: 'Discover spending habits and smart savings tips',
       icon: BrainCircuit,
       color: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
       link: '/ai-insights',
-      cta: 'View AI Insights',
+      cta: 'View Insights',
     },
 
     {
       title: 'AI Financial Copilot',
-      description: 'Interactive chat for custom queries & scenario modeling',
+      description: 'Ask AI questions about your money anytime',
       icon: Bot,
       color: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
       link: '/financial-copilot',
-      cta: 'Ask AI Copilot',
+      cta: 'Ask Copilot',
     },
     {
       title: 'Health Score Diagnostic',
-      description: 'Full breakdown of risk ratios, debt & savings resilience',
+      description: 'Understand your overall financial wellness',
       icon: ShieldCheck,
       color: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
       link: '/health-score',
-      cta: 'View Health Score',
+      cta: 'View Diagnostic',
     },
   ];
 
@@ -80,7 +80,7 @@ export default function FeatureQuickNavCards() {
                     </div>
 
                     <span className="text-xs font-bold text-primary group-hover:underline inline-flex items-center gap-1">
-                      {feature.cta} →
+                      {feature.cta}
                     </span>
                   </CardContent>
                 </Card>

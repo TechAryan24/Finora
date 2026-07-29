@@ -22,16 +22,18 @@ export default function ExecutiveSummaryCard({ summary }: ExecutiveSummaryCardPr
     aiNarrative = `Your expenses exceeded income by ${fmt(Math.abs(summary.netCashFlow))} this period. `;
   }
 
-  if (summary.comparison.expenseChange < 0) {
-    aiNarrative += `Spending decreased by ${Math.abs(summary.comparison.expenseChange)}% compared to the previous period, demonstrating healthy expense control. `;
-  } else if (summary.comparison.expenseChange > 0) {
-    aiNarrative += `Expenses increased by ${summary.comparison.expenseChange}% compared to last period, primarily driven by top spending categories. `;
-  } else {
-    aiNarrative += `Spending remained steady compared to the previous period. `;
+  if (summary.comparison?.hasPrevData) {
+    if (summary.comparison.expenseChange < 0) {
+      aiNarrative += `Spending decreased by ${Math.abs(summary.comparison.expenseChange)}% compared to the previous period. `;
+    } else if (summary.comparison.expenseChange > 0) {
+      aiNarrative += `Expenses changed by +${summary.comparison.expenseChange}% compared to last period. `;
+    } else {
+      aiNarrative += `Spending remained steady compared to last period. `;
+    }
   }
 
   if (summary.highestExpense) {
-    aiNarrative += `Your largest individual transaction was ${fmt(summary.highestExpense.amount)} at ${summary.highestExpense.merchant}.`;
+    aiNarrative += `Your largest transaction was ${fmt(summary.highestExpense.amount)} at ${summary.highestExpense.merchant || summary.highestExpense.category}.`;
   }
 
   return (
@@ -44,7 +46,7 @@ export default function ExecutiveSummaryCard({ summary }: ExecutiveSummaryCardPr
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                AI Executive Summary
+                AI Summary
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                 Real-time

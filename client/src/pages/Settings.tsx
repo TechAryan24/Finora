@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   User,
@@ -22,6 +22,7 @@ import {
   Loader2,
   AlertTriangle,
   Sparkles,
+  Upload,
 } from "lucide-react"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
@@ -55,13 +56,61 @@ const TIMEZONES = [
   { value: "CET / UTC+01:00", label: "CET (Central European Time - UTC+01:00)" },
 ]
 
+// 10 High Quality 3D Cartoonist Avatar Presets
 const AVATAR_PRESETS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
+  "https://api.dicebear.com/7.x/bottts/svg?seed=FinoraRobo&backgroundColor=b6e3f4",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=FinoraGirl&backgroundColor=ffdfbf",
+  "https://api.dicebear.com/7.x/fun-emoji/svg?seed=FinoraHappy&backgroundColor=c0aede",
+  "https://api.dicebear.com/7.x/adventurer/svg?seed=FinoraHero&backgroundColor=d1d4f9",
+  "https://api.dicebear.com/7.x/bottts/svg?seed=FinoraSpark&backgroundColor=ffd5dc",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=FinoraCoolGuy&backgroundColor=c0aede",
+  "https://api.dicebear.com/7.x/fun-emoji/svg?seed=FinoraStar&backgroundColor=b6e3f4",
+  "https://api.dicebear.com/7.x/adventurer/svg?seed=FinoraWizard&backgroundColor=ffdfbf",
+  "https://api.dicebear.com/7.x/bottts/svg?seed=FinoraTitan&backgroundColor=d1d4f9",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=FinoraGamer&backgroundColor=ffd5dc",
 ]
+
+// Client-side HTML5 Canvas Image Compression for device files
+function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        const maxDim = 256
+        let width = img.width
+        let height = img.height
+
+        if (width > height) {
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width)
+            width = maxDim;
+          }
+        } else {
+          if (height > maxDim) {
+            width = Math.round((width * maxDim) / height)
+            height = maxDim;
+          }
+        }
+
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height)
+          resolve(canvas.toDataURL('image/png', 0.85))
+        } else {
+          resolve(e.target?.result as string)
+        }
+      }
+      img.onerror = () => reject(new Error('Failed to load image'))
+      img.src = e.target?.result as string
+    }
+    reader.onerror = (err) => reject(err)
+    reader.readAsDataURL(file)
+  })
+}
 
 export default function Settings() {
   const { user, dbUser, logout, updateCurrencySymbol, syncUserWithBackend } = useAuth()
@@ -86,7 +135,6 @@ export default function Settings() {
 
   // Section 3: AI Preferences State
   const [enableCopilot, setEnableCopilot] = useState(true)
-  const [enableVoiceLogging, setEnableVoiceLogging] = useState(true)
   const [enableForecast, setEnableForecast] = useState(true)
   const [enableHealthScore, setEnableHealthScore] = useState(true)
   const [aiResponseStyle, setAiResponseStyle] = useState<"short" | "balanced" | "detailed">("balanced")
@@ -106,6 +154,9 @@ export default function Settings() {
   const [activeSessions, setActiveSessions] = useState<any[]>([])
   const [showAvatarDialog, setShowAvatarDialog] = useState(false)
   const [customAvatarInput, setCustomAvatarInput] = useState("")
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [selectedAvatarCandidate, setSelectedAvatarCandidate] = useState<string>("")
+  const [uploadingDeviceImage, setUploadingDeviceImage] = useState<boolean>(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleteConfirmationText, setDeleteConfirmationText] = useState("")
   const [deletingAccount, setDeletingAccount] = useState(false)
@@ -120,7 +171,6 @@ export default function Settings() {
   useEffect(() => {
     async function loadSettings() {
       try {
-        setLoading(true)
         const res = await settingsService.getProfile()
         if (res?.success && res.user) {
           const u = res.user
@@ -138,7 +188,6 @@ export default function Settings() {
             setAccentColor((u.preferences.accentColor as any) || "purple")
 
             setEnableCopilot(u.preferences.enableCopilot ?? true)
-            setEnableVoiceLogging(u.preferences.enableVoiceLogging ?? true)
             setEnableForecast(u.preferences.enableForecast ?? true)
             setEnableHealthScore(u.preferences.enableHealthScore ?? true)
             setAiResponseStyle((u.preferences.aiResponseStyle as any) || "balanced")
@@ -156,7 +205,6 @@ export default function Settings() {
         }
       } catch (err: any) {
         console.error("Failed to load settings from server:", err)
-        // Fallback to auth metadata if backend endpoint is initializing
         setName(dbUser?.name || user?.user_metadata?.full_name || user?.user_metadata?.name || "")
         setAvatarUrl(dbUser?.avatarUrl || user?.user_metadata?.avatar_url || "")
       } finally {
@@ -185,14 +233,41 @@ export default function Settings() {
     }
   }
 
-  // Save Avatar URL
-  const handleSaveAvatar = async (urlToSave: string) => {
+  // Handle device file upload (HTML5 Canvas Compressed PNG)
+  const handleDeviceFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    try {
+      setUploadingDeviceImage(true)
+      const compressedDataUrl = await compressImageFile(file)
+      setSelectedAvatarCandidate(compressedDataUrl)
+      setCustomAvatarInput("")
+      showToast("Device image loaded! Click 'Save Avatar' to apply.")
+    } catch (err) {
+      console.error("Failed to process device image:", err)
+      showToast("Failed to process image file")
+    } finally {
+      setUploadingDeviceImage(false)
+    }
+  }
+
+  // Save Avatar URL to database & broadcast instant update across website
+  const handleSaveAvatar = async (urlToSave?: string) => {
+    const finalUrl = urlToSave || selectedAvatarCandidate || customAvatarInput || avatarUrl
+    if (!finalUrl) return
+
     try {
       setSaving(true)
-      await settingsService.updateAvatar(urlToSave)
-      setAvatarUrl(urlToSave)
+      await settingsService.updateAvatar(finalUrl)
+      setAvatarUrl(finalUrl)
+      if (syncUserWithBackend) {
+        await syncUserWithBackend()
+      }
+      window.dispatchEvent(new Event('userProfileUpdated'))
+      window.dispatchEvent(new Event('financialDataChanged'))
       setShowAvatarDialog(false)
-      showToast("Avatar updated successfully")
+      showToast("Profile avatar updated successfully!")
     } catch (err: any) {
       console.error(err)
       showToast("Failed to update avatar")
@@ -227,7 +302,6 @@ export default function Settings() {
   const handleAiPreferenceToggle = async (key: string, value: any) => {
     const updated = {
       enableCopilot,
-      enableVoiceLogging,
       enableForecast,
       enableHealthScore,
       aiResponseStyle,
@@ -657,13 +731,6 @@ export default function Settings() {
                     setState: setEnableCopilot,
                   },
                   {
-                    key: "enableVoiceLogging",
-                    label: "Voice Expense Logging",
-                    desc: "Allow automated expense parsing directly from speech input.",
-                    state: enableVoiceLogging,
-                    setState: setEnableVoiceLogging,
-                  },
-                  {
                     key: "enableForecast",
                     label: "Spending Forecast",
                     desc: "Generate machine-learning predictive cash flow and category forecasts.",
@@ -920,53 +987,108 @@ export default function Settings() {
         </TabsContent>
       </Tabs>
 
-      {/* Avatar Dialog */}
+      {/* Cartoonist & Device Image Upload Avatar Dialog */}
       <Dialog open={showAvatarDialog} onOpenChange={setShowAvatarDialog}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md rounded-2xl p-6 border border-border shadow-2xl">
           <DialogHeader>
-            <DialogTitle>Update Profile Avatar</DialogTitle>
-            <DialogDescription>Choose a preset avatar or paste a custom image URL.</DialogDescription>
+            <DialogTitle className="text-lg font-extrabold flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#635BFF]" /> Update Profile Avatar
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Choose a cartoonist preset avatar, upload an image from your device, or paste a custom URL.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            <div>
-              <Label className="text-xs font-semibold text-muted-foreground uppercase">Preset Avatars</Label>
-              <div className="flex items-center gap-3 mt-2 overflow-x-auto pb-2">
+          <div className="space-y-5 py-2">
+            {/* Live Selected Avatar Candidate Preview */}
+            <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-muted/30 border border-border/50">
+              <span className="text-[10px] uppercase tracking-wider font-extrabold text-muted-foreground mb-2">Live Selected Preview</span>
+              <Avatar className="h-20 w-20 border-4 border-[#635BFF] shadow-lg shadow-indigo-500/20">
+                <AvatarImage src={selectedAvatarCandidate || avatarUrl} />
+                <AvatarFallback className="bg-[#635BFF]/20 text-[#635BFF] font-bold text-2xl">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+
+            {/* Cartoonist Presets Grid */}
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Cartoonist Presets</Label>
+              <div className="grid grid-cols-5 gap-2.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-muted/20 border border-border/40">
                 {AVATAR_PRESETS.map((url, i) => (
                   <button
                     key={i}
-                    onClick={() => handleSaveAvatar(url)}
-                    className="flex-shrink-0 hover:scale-105 transition-transform rounded-full border-2 border-transparent hover:border-[#635BFF]"
+                    type="button"
+                    onClick={() => {
+                      setSelectedAvatarCandidate(url)
+                      setCustomAvatarInput("")
+                    }}
+                    className={`flex-shrink-0 p-1.5 rounded-xl transition-all hover:scale-105 cursor-pointer ${
+                      selectedAvatarCandidate === url
+                        ? "ring-2 ring-[#635BFF] bg-[#635BFF]/20 scale-105"
+                        : "hover:bg-muted/50"
+                    }`}
                   >
-                    <Avatar className="h-12 w-12">
-                      <AvatarImage src={url} />
+                    <Avatar className="h-11 w-11 mx-auto">
+                      <AvatarImage src={url} alt={`Cartoon Avatar ${i + 1}`} />
                     </Avatar>
                   </button>
                 ))}
               </div>
             </div>
 
+            {/* Device Image File Upload Option */}
             <div className="space-y-2">
-              <Label htmlFor="customAvatar">Or Enter Custom Image URL</Label>
+              <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Select Image from Device</Label>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleDeviceFileUpload}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingDeviceImage}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border-dashed border-border/80 hover:border-[#635BFF] bg-muted/30 hover:bg-muted/60 text-foreground cursor-pointer h-11 text-xs font-semibold transition-all"
+              >
+                {uploadingDeviceImage ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#635BFF]" />
+                ) : (
+                  <Upload className="w-4 h-4 text-[#635BFF]" />
+                )}
+                <span>{uploadingDeviceImage ? "Compressing & Processing..." : "Choose Image File from Device"}</span>
+              </Button>
+            </div>
+
+            {/* Custom URL Input Option */}
+            <div className="space-y-2">
+              <Label htmlFor="customAvatar" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Or Enter Custom Image URL</Label>
               <Input
                 id="customAvatar"
                 placeholder="https://example.com/avatar.jpg"
                 value={customAvatarInput}
-                onChange={(e) => setCustomAvatarInput(e.target.value)}
-                className="rounded-xl"
+                onChange={(e) => {
+                  setCustomAvatarInput(e.target.value)
+                  setSelectedAvatarCandidate(e.target.value)
+                }}
+                className="rounded-xl bg-background border-border"
               />
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setShowAvatarDialog(false)} className="rounded-xl">
               Cancel
             </Button>
             <Button
-              onClick={() => customAvatarInput && handleSaveAvatar(customAvatarInput)}
-              disabled={!customAvatarInput}
-              className="bg-[#635BFF] hover:bg-[#5249E0] text-white rounded-xl"
+              onClick={() => handleSaveAvatar()}
+              disabled={saving || (!selectedAvatarCandidate && !customAvatarInput)}
+              className="bg-[#635BFF] hover:bg-[#5249E0] text-white rounded-xl font-bold shadow-md shadow-indigo-500/20"
             >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
               Save Avatar
             </Button>
           </DialogFooter>

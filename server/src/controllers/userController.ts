@@ -1,6 +1,7 @@
 import { Request, Response } from "express"
 import { userService } from "../services/userService"
 import { supabaseAdmin } from "../auth/supabaseServerClient"
+import { notificationService } from "../services/notification.service"
 
 export const userController = {
   /**

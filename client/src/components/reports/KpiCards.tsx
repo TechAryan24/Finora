@@ -5,18 +5,19 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useCurrency } from '@/context/CurrencyContext';
-import { type ReportSummary } from '@/services/reportService';
+import { type ReportSummary, type HealthScoreResponse } from '@/services/reportService';
 import { Link } from 'react-router-dom';
 
 interface KpiCardsProps {
   data: ReportSummary;
+  healthScoreData?: HealthScoreResponse | null;
 }
 
 function TrendBadge({ pct, inverse = false, hasPrevData = true }: { pct: number; inverse?: boolean; hasPrevData?: boolean }) {
   if (!hasPrevData) {
     return (
       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-        No previous data available
+        No prev data
       </span>
     );
   }
@@ -42,11 +43,11 @@ function TrendBadge({ pct, inverse = false, hasPrevData = true }: { pct: number;
   );
 }
 
-export default function KpiCards({ data }: KpiCardsProps) {
+export default function KpiCards({ data, healthScoreData }: KpiCardsProps) {
   const { format: fmt } = useCurrency();
 
-  // Dynamic Health Score estimation based on report metrics
-  const healthScore = Math.min(
+  // Use real AI Health Score if available, otherwise estimate
+  const healthScore = healthScoreData?.score ?? Math.min(
     98,
     Math.max(
       60,
@@ -55,6 +56,13 @@ export default function KpiCards({ data }: KpiCardsProps) {
   );
 
   const getScoreStatus = (score: number) => {
+    if (healthScoreData?.rating) {
+      const r = healthScoreData.rating;
+      if (r === 'Excellent' || r === 'Healthy') return { label: r, color: 'text-emerald-600 bg-emerald-500/10' };
+      if (r === 'Good') return { label: r, color: 'text-blue-600 bg-blue-500/10' };
+      if (r === 'Fair' || r === 'Stable') return { label: r, color: 'text-amber-600 bg-amber-500/10' };
+      return { label: r, color: 'text-red-600 bg-red-500/10' };
+    }
     if (score >= 85) return { label: 'Excellent', color: 'text-emerald-600 bg-emerald-500/10' };
     if (score >= 75) return { label: 'Good', color: 'text-blue-600 bg-blue-500/10' };
     if (score >= 65) return { label: 'Fair', color: 'text-amber-600 bg-amber-500/10' };
@@ -76,7 +84,7 @@ export default function KpiCards({ data }: KpiCardsProps) {
           {status.label}
         </span>
       ),
-      sub: 'Based on savings, debt & budget discipline',
+      sub: healthScoreData?.grade ? `Grade ${healthScoreData.grade} · Calculated by AI` : 'Calculated by AI Intelligence',
       cta: { text: 'View Details', link: '/health-score' },
       highlight: true,
     },
@@ -88,7 +96,7 @@ export default function KpiCards({ data }: KpiCardsProps) {
       iconBg: data.netCashFlow >= 0 ? 'bg-primary/10' : 'bg-red-500/10',
       iconColor: data.netCashFlow >= 0 ? 'text-primary' : 'text-red-500',
       badge: <TrendBadge pct={data.comparison.netChange} hasPrevData={data.comparison?.hasPrevData} />,
-      sub: `${data.savingsRate >= 0 ? data.savingsRate : 0}% savings rate this period`,
+      sub: `${data.savingsRate >= 0 ? data.savingsRate : 0}% savings rate`,
       valueColor: data.netCashFlow >= 0 ? 'text-emerald-600' : 'text-red-500',
     },
     {
@@ -99,7 +107,7 @@ export default function KpiCards({ data }: KpiCardsProps) {
       iconBg: 'bg-emerald-500/10',
       iconColor: 'text-emerald-500',
       badge: <TrendBadge pct={data.comparison.incomeChange} hasPrevData={data.comparison?.hasPrevData} />,
-      sub: `${data.transactionCount} total transactions logged`,
+      sub: `Total inflows for period`,
     },
     {
       id: 'total-expenses',
@@ -109,7 +117,7 @@ export default function KpiCards({ data }: KpiCardsProps) {
       iconBg: 'bg-red-500/10',
       iconColor: 'text-red-500',
       badge: <TrendBadge pct={data.comparison.expenseChange} inverse hasPrevData={data.comparison?.hasPrevData} />,
-      sub: `Avg ${fmt(data.avgDailySpend)} per day`,
+      sub: `Avg ${fmt(data.avgDailySpend)} / day`,
     },
   ];
 

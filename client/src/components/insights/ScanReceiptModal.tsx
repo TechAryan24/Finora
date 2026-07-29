@@ -38,14 +38,12 @@ import {
   ImageOff,
   Zap,
   Info,
-  Mic,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useCurrency } from "@/context/CurrencyContext"
 import { useToast } from "@/hooks/use-toast"
 import { receiptService } from "@/services/receiptService"
 import { transactionService } from "@/services/transactionService"
-import { useVoiceRecognition } from "@/hooks/useVoiceRecognition"
 
 import type {
   DuplicateCheckResult,
@@ -171,44 +169,7 @@ export function ScanReceiptModal({ open, onOpenChange, onSaveSuccess }: ScanRece
   // Track original AI suggestions for learning corrections
   const [originalCategory, setOriginalCategory] = useState("")
 
-  const handleVoiceTranscript = async (text: string) => {
-    try {
-      setIsVoiceParsing(true)
-      const parsed = await transactionService.parseVoiceTransaction(text)
-      if (parsed) {
-        if (parsed.merchant) setMerchant(parsed.merchant)
-        if (parsed.category) {
-          setCategory(parsed.category)
-          setOriginalCategory(parsed.category)
-        }
-        if (parsed.amount > 0) setTotal(parsed.amount.toFixed(2))
-        if (parsed.description) {
-          setItems([{ name: parsed.description, qty: 1, price: parsed.amount || 0 }])
-        }
-        if (parsed.paymentMethod) setPaymentMethod(parsed.paymentMethod)
-        setDate(new Date().toISOString().split("T")[0])
-        setConfidenceScore(98)
-        setScanState("verified")
-        toast({
-          title: "Voice Receipt Extracted",
-          description: `Extracted details for "${text}" using Gemini AI.`,
-        })
-      }
-    } catch (err: any) {
-      toast({
-        title: "Voice Parse Failed",
-        description: "Could not parse voice input. Please try again or upload receipt image.",
-        variant: "destructive",
-      })
-    } finally {
-      setIsVoiceParsing(false)
-    }
-  }
 
-  const { isListening, startListening, stopListening } = useVoiceRecognition({
-    onTranscript: handleVoiceTranscript,
-    onError: (err) => toast({ title: "Voice Error", description: err, variant: "destructive" }),
-  })
 
 
   // ── Core OCR Flow ──────────────────────────────────────────────────────────
@@ -475,33 +436,6 @@ export function ScanReceiptModal({ open, onOpenChange, onSaveSuccess }: ScanRece
                   ))}
                 </div>
               </div>
-            </div>
-
-            {/* Voice Dictation Alternative */}
-            <div className="flex flex-col items-center justify-center pt-2">
-              <div className="relative flex items-center justify-center my-2 w-full">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border/40" /></div>
-                <div className="relative px-3 bg-background text-[11px] font-bold text-muted-foreground uppercase tracking-wider">or dictate verbally</div>
-              </div>
-
-              <Button
-                type="button"
-                variant={isListening ? "destructive" : "outline"}
-                onClick={isListening ? stopListening : startListening}
-                className={`rounded-2xl font-bold h-12 px-6 gap-2.5 text-xs transition-all border-border/60 ${
-                  isListening ? "animate-pulse" : "hover:bg-primary/10 hover:border-primary/30"
-                }`}
-              >
-                <Mic className={`h-4 w-4 ${isListening ? "animate-bounce text-destructive-foreground" : "text-primary"}`} />
-                <span>{isListening ? "Listening... Speak receipt details" : "Dictate Receipt via Voice Mic"}</span>
-              </Button>
-
-              {isVoiceParsing && (
-                <div className="mt-2 text-xs font-semibold text-purple-600 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 animate-spin text-purple-500" />
-                  <span>Gemini AI is parsing your voice prompt...</span>
-                </div>
-              )}
             </div>
           </div>
         )}

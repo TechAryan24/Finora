@@ -295,7 +295,7 @@ export default function AIInsights() {
             variant="outline"
             className="gap-2 rounded-xl font-bold border-border/80 h-11 px-4 text-xs"
           >
-            <Mic className="h-4 w-4 text-primary" /> Voice Expense
+            <DollarSign className="h-4 w-4 text-primary" /> Add Expense
           </Button>
           <Button
             onClick={() => setScanModalOpen(true)}

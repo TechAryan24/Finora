@@ -1,327 +1,392 @@
-import { useState, useRef, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { useState, useRef, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { 
-  Bot, 
-  Sparkles, 
   Send, 
-  MessageSquare, 
-  CheckCircle2, 
-  User, 
-  Lightbulb, 
-  ChevronRight,
-  Mic
-} from "lucide-react"
-import { motion } from "framer-motion"
-import { useCurrency } from "@/context/CurrencyContext"
-import { useVoiceRecognition } from "@/hooks/useVoiceRecognition"
-
+  Paperclip, 
+  Square, 
+  RotateCcw,
+  X
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { CopilotService } from "@/services/copilotService";
+import type { CopilotMessage, ConversationSession } from "@/services/copilotService";
+import { ChatMessageItem } from "@/components/chat/ChatMessageItem";
+import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
+import { SuggestedPrompts } from "@/components/chat/SuggestedPrompts";
+import { ReceiptUploadModal } from "@/components/chat/ReceiptUploadModal";
 
 const container = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { staggerChildren: 0.08 } }
-}
+};
 
 const item = {
   hidden: { opacity: 0, y: 15 },
   show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } }
-}
-
-const SUGGESTED_QUESTIONS = [
-  "How much did I spend this month?",
-  "Can I afford a vacation?",
-  "Show my biggest expenses.",
-]
-
-const RECENT_CONVERSATIONS = [
-  { id: "c-1", title: "Monthly Budget Breakdown", date: "Today", count: "4 messages" },
-  { id: "c-2", title: "Vacation Savings Feasibility", date: "Yesterday", count: "6 messages" },
-  { id: "c-3", title: "Subscription Audit & Savings", date: "20 Jul", count: "3 messages" }
-]
+};
 
 export default function FinancialCopilot() {
-  const { format } = useCurrency()
-  const [messages, setMessages] = useState<any[]>([])
-  const [inputQuery, setInputQuery] = useState("")
-  const [isTyping, setIsTyping] = useState(false)
-  const chatEndRef = useRef<HTMLDivElement>(null)
+  const [messages, setMessages] = useState<CopilotMessage[]>([]);
+  const [inputQuery, setInputQuery] = useState("");
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [activeConversationId, setActiveConversationId] = useState<string | undefined>();
+  const [conversations, setConversations] = useState<ConversationSession[]>([]);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [activeToolStatus, setActiveToolStatus] = useState<string | null>(null);
 
-  const { isListening, startListening, stopListening } = useVoiceRecognition({
-    onTranscript: (text) => {
-      setInputQuery(text)
-    }
-  })
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<boolean>(false);
 
 
+
+  // Load user conversation sessions on mount
   useEffect(() => {
-    const initialPrompt = sessionStorage.getItem('finora_initial_ai_prompt')
+    loadConversations();
+    const initialPrompt = sessionStorage.getItem('finora_initial_ai_prompt');
     if (initialPrompt) {
-      setInputQuery(initialPrompt)
-      sessionStorage.removeItem('finora_initial_ai_prompt')
+      setInputQuery(initialPrompt);
+      sessionStorage.removeItem('finora_initial_ai_prompt');
     }
-  }, [])
+  }, []);
 
-  useEffect(() => {
-    setMessages([
-      {
-        id: 1,
-        sender: "copilot",
-        text: "Hello! I am your AI Financial Copilot. I have analyzed your accounts, transactions, and budgets for this month. How can I assist you today?",
-        time: "10:00 AM",
-        insights: [
-          `Total Balance: ${format(18450)} across connected accounts`,
-          `Current Month Spend: ${format(3670)} (On track)`,
-          "Savings Rate: +18.2%"
-        ]
-      },
-      {
-        id: 2,
-        sender: "user",
-        text: "How much did I spend this month?",
-        time: "10:02 AM"
-      },
-      {
-        id: 3,
-        sender: "copilot",
-        text: `You have spent ${format(3670)} so far this month across all categories. Your top spending categories are Food & Dining (${format(1250)}) and Groceries (${format(840)}). You are currently ${format(180)} under your total budget limit.`,
-        time: "10:02 AM",
-        actions: ["View Category Breakdown", "Adjust Budget Limits"]
-      }
-    ])
-  }, [format])
+  const loadConversations = async () => {
+    try {
+      const list = await CopilotService.getConversations();
+      setConversations(list);
+    } catch (err) {
+      console.warn("Failed to fetch conversations history:", err);
+    }
+  };
 
   const scrollToBottom = () => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" })
-  }
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages, isTyping])
+    scrollToBottom();
+  }, [messages, isStreaming, activeToolStatus]);
 
-  const handleSendMessage = (queryText?: string) => {
-    const textToSend = queryText || inputQuery
-    if (!textToSend.trim()) return
-
-    const userMsg = {
-      id: Date.now(),
-      sender: "user",
-      text: textToSend,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  // Initial welcome greeting
+  useEffect(() => {
+    if (messages.length === 0) {
+      setMessages([
+        {
+          id: 'welcome-1',
+          sender: 'copilot',
+          text: 'Hello! I am your AI Financial Copilot. I have synchronized with your accounts, transaction history, and monthly budgets. How can I assist your financial planning today?',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          insights: [
+            "Autonomous Data Retrieval Active",
+            "Zero Assumptions & Anti-Hallucination Guardrails",
+            "Real-time Tool Execution Engine"
+          ]
+        }
+      ]);
     }
+  }, []);
 
-    setMessages(prev => [...prev, userMsg])
-    setInputQuery("")
-    setIsTyping(true)
-
-    setTimeout(() => {
-      let botResponse = "Based on your financial data, your current income and expense metrics support this action comfortably while retaining a healthy cash reserve buffer."
-      let botInsights: string[] = []
-
-      if (textToSend.includes("spend this month")) {
-        botResponse = `You have spent ${format(3670)} so far this month across all categories. Your largest category is Food & Dining (${format(1250)}).`
-        botInsights = [`Total Spend: ${format(3670)}`, `Top Category: Food & Dining (${format(1250)})`, `Under Budget by: ${format(180)}`]
-      } else if (textToSend.includes("vacation")) {
-        botResponse = `Yes! You have a surplus of ${format(1200)} in discretionary savings this month. A vacation budget of ${format(800)} is fully feasible.`
-        botInsights = [`Discretionary Cash: ${format(1200)}`, `Recommended Budget: ${format(800)}`, `Buffer Remaining: ${format(400)}`]
-      } else if (textToSend.includes("expenses")) {
-        botResponse = `Your top 3 expenses this month are Apple Store (${format(1200)}), Delta Airlines (${format(850)}), and DMart Groceries (${format(320)}).`
-        botInsights = [`Apple Store: ${format(1200)}`, `Delta Airlines: ${format(850)}`, `DMart: ${format(320)}`]
+  const handleNewChat = () => {
+    setActiveConversationId(undefined);
+    setMessages([
+      {
+        id: Date.now(),
+        sender: 'copilot',
+        text: 'Started a new financial session! Ask anything about your spending, budget, or financial goals.',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }
+    ]);
+  };
 
-      const botMsg = {
-        id: Date.now() + 1,
-        sender: "copilot",
-        text: botResponse,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        insights: botInsights.length > 0 ? botInsights : undefined
+  const handleSelectConversation = async (convId: string) => {
+    setActiveConversationId(convId);
+    try {
+      const fullConv = await CopilotService.getConversationById(convId);
+      if (fullConv && Array.isArray(fullConv.messages) && fullConv.messages.length > 0) {
+        const formatted: CopilotMessage[] = fullConv.messages.map((m: any) => ({
+          id: m.id,
+          sender: m.role === 'user' ? 'user' : 'copilot',
+          text: m.content,
+          time: m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+          insights: Array.isArray(m.insights) ? m.insights : undefined,
+          feedback: m.feedback
+        }));
+        setMessages(formatted);
       }
+    } catch (err) {
+      console.error('[FinancialCopilot UI] Failed to load conversation messages:', err);
+    }
+  };
 
-      setMessages(prev => [...prev, botMsg])
-      setIsTyping(false)
-    }, 1000)
-  }
+  const handleDeleteConversation = async (convId: string) => {
+    await CopilotService.deleteConversation(convId);
+    setConversations(prev => prev.filter(c => c.id !== convId));
+    if (activeConversationId === convId) {
+      handleNewChat();
+    }
+  };
+
+  const [selectedFile, setSelectedFile] = useState<{
+    file: File;
+    previewUrl: string;
+    base64: string;
+    mimeType: string;
+  } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const mimeType = file.type || 'image/jpeg';
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = reader.result as string;
+      const base64Data = result.includes(',') ? result.split(',')[1] : result;
+      setSelectedFile({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        base64: base64Data,
+        mimeType
+      });
+    };
+    reader.readAsDataURL(file);
+    // Reset file input value so re-selecting same file triggers onChange
+    e.target.value = '';
+  };
+
+  const handleRemoveFile = () => {
+    if (selectedFile?.previewUrl) {
+      URL.revokeObjectURL(selectedFile.previewUrl);
+    }
+    setSelectedFile(null);
+  };
+
+  const handleSendMessage = async (queryText?: string, receiptBase64?: string, receiptMimeType?: string) => {
+    const textToSend = queryText || inputQuery;
+    const base64ToSend = receiptBase64 || selectedFile?.base64;
+    const mimeToSend = receiptMimeType || selectedFile?.mimeType;
+
+    if (!textToSend.trim() && !base64ToSend) return;
+
+    const displayText = textToSend.trim() || (selectedFile ? `[Attached File: ${selectedFile.file.name}] Analyze this file.` : "Analyze file");
+
+    abortControllerRef.current = false;
+
+    const userMsg: CopilotMessage = {
+      id: `user-${Date.now()}`,
+      sender: "user",
+      text: displayText,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setInputQuery("");
+    handleRemoveFile();
+    setIsStreaming(true);
+
+    const botMessageId = `bot-${Date.now()}`;
+    const botMsgPlaceholder: CopilotMessage = {
+      id: botMessageId,
+      sender: "copilot",
+      text: "",
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      insights: []
+    };
+
+    setMessages(prev => [...prev, botMsgPlaceholder]);
+
+    await CopilotService.streamChatMessage({
+      message: textToSend.trim() || "Analyze attached receipt file.",
+      conversationId: activeConversationId,
+      receiptBase64: base64ToSend,
+      receiptMimeType: mimeToSend,
+      onIntent: (intent) => {
+        setActiveToolStatus(`Analyzing Intent: ${intent}...`);
+      },
+      onToolStart: (toolName) => {
+        setActiveToolStatus(`Executing Financial Tool: ${toolName}...`);
+      },
+      onToolEnd: () => {
+        setActiveToolStatus(`Validating database results...`);
+      },
+      onChunk: (chunkText) => {
+        if (abortControllerRef.current) return;
+        setActiveToolStatus(null);
+        setMessages(prev =>
+          prev.map(m => m.id === botMessageId ? { ...m, text: m.text + chunkText } : m)
+        );
+      },
+      onDone: (data) => {
+        setIsStreaming(false);
+        setActiveToolStatus(null);
+        if (data.conversationId) setActiveConversationId(data.conversationId);
+        if (data.insights) {
+          setMessages(prev =>
+            prev.map(m => m.id === botMessageId ? { ...m, insights: data.insights } : m)
+          );
+        }
+        loadConversations();
+      },
+      onError: (errMessage) => {
+        console.error("[FinancialCopilot UI] Chatbot execution error:", errMessage);
+        setIsStreaming(false);
+        setActiveToolStatus(null);
+        setMessages(prev =>
+          prev.map(m => m.id === botMessageId 
+            ? { ...m, text: m.text || "I apologize, but I encountered a temporary service issue. Please try asking your question again in a moment." } 
+            : m
+          )
+        );
+      }
+    });
+  };
+
+  const handleStopGeneration = () => {
+    abortControllerRef.current = true;
+    setIsStreaming(false);
+    setActiveToolStatus(null);
+  };
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6 pb-8 h-[calc(100vh-6rem)] flex flex-col">
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-4 h-[calc(100vh-10.5rem)] flex flex-col min-h-[500px]">
       {/* Header */}
-      <motion.div variants={item} className="flex flex-col gap-1 shrink-0">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-bold px-2.5 py-0.5 rounded-full text-xs">
-            <Sparkles className="h-3 w-3 mr-1" /> Autonomous Financial Advisor
-          </Badge>
-        </div>
-        <h2 className="text-3xl font-bold tracking-tight text-foreground">AI Financial Copilot</h2>
-        <p className="text-muted-foreground text-sm font-medium">Ask questions about your net worth, transaction history, and budget optimization in plain conversational English.</p>
+      <motion.div variants={item} className="flex flex-col gap-0.5 shrink-0">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">AI Financial Copilot</h2>
+        <p className="text-muted-foreground text-xs font-medium">Personalized AI financial assistant for spending, budgets, and financial guidance.</p>
       </motion.div>
 
-      {/* Main Chat Console Grid */}
-      <motion.div variants={item} className="grid gap-6 lg:grid-cols-12 flex-1 min-h-0">
+      {/* Main Console Grid */}
+      <motion.div variants={item} className="grid gap-4 lg:grid-cols-12 flex-1 min-h-0 overflow-hidden">
         {/* Left Column: Interactive Chat Box (8 cols) */}
-        <Card className="lg:col-span-8 shadow-sm border-border/60 rounded-2xl bg-card flex flex-col overflow-hidden h-full">
-          <CardHeader className="border-b border-border/40 pb-3 shrink-0">
+        <Card className="lg:col-span-8 shadow-sm border-border/60 rounded-2xl bg-card flex flex-col overflow-hidden h-full min-h-0">
+          <CardHeader className="border-b border-border/40 py-3 shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                  <Bot className="h-5 w-5" />
+                <div className="p-1 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center overflow-hidden h-9 w-9">
+                  <img src="/chatbot-avatar.png" alt="Finora AI Chatbot" className="h-7 w-7 object-contain drop-shadow-sm" />
                 </div>
                 <div>
                   <CardTitle className="text-base font-bold text-foreground">Finora AI Copilot</CardTitle>
                   <CardDescription className="text-xs font-medium text-emerald-500 flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Active & Synced with Database
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Active
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="secondary" className="text-xs font-bold rounded-full">Gemini 1.5 Pro</Badge>
+              <div className="flex items-center gap-2">
+                {isStreaming && (
+                  <Button variant="outline" size="sm" onClick={handleStopGeneration} className="h-8 text-xs font-bold text-rose-500 gap-1 rounded-xl">
+                    <Square className="h-3 w-3 fill-current" /> Stop
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon" onClick={handleNewChat} className="h-8 w-8 rounded-xl" title="Start new session">
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </CardHeader>
 
           {/* Messages Stream Container */}
-          <CardContent className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                {msg.sender === 'copilot' && (
-                  <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0 h-9 w-9 flex items-center justify-center">
-                    <Bot className="h-5 w-5" />
-                  </div>
-                )}
-
-                <div className={`space-y-2 max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className={`p-4 rounded-2xl text-sm leading-relaxed ${
-                    msg.sender === 'user'
-                      ? 'bg-primary text-primary-foreground font-semibold rounded-tr-none'
-                      : 'bg-muted/40 border border-border/50 text-foreground font-medium rounded-tl-none'
-                  }`}>
-                    <p>{msg.text}</p>
-
-                    {msg.insights && msg.insights.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-border/40 space-y-1.5">
-                        <p className="text-xs font-bold text-primary flex items-center gap-1">
-                          <Sparkles className="h-3.5 w-3.5" /> Key Data Points:
-                        </p>
-                        {msg.insights.map((ins: string, idx: number) => (
-                          <div key={idx} className="flex items-center gap-2 text-xs text-muted-foreground font-semibold bg-background/50 p-2 rounded-xl border border-border/30">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                            <span>{ins}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <p className={`text-[10px] font-semibold text-muted-foreground px-1 ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                    {msg.time}
-                  </p>
-                </div>
-
-                {msg.sender === 'user' && (
-                  <div className="p-2 rounded-xl bg-muted text-foreground shrink-0 h-9 w-9 flex items-center justify-center font-bold text-xs">
-                    <User className="h-4 w-4" />
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {isTyping && (
-              <div className="flex gap-3 items-center">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0 h-9 w-9 flex items-center justify-center">
-                  <Bot className="h-5 w-5 animate-spin" />
-                </div>
-                <div className="p-3 rounded-2xl bg-muted/40 border border-border/50 text-xs font-semibold text-muted-foreground flex items-center gap-2">
-                  <span className="h-2 w-2 bg-primary rounded-full animate-ping" /> Finora Copilot is computing response...
-                </div>
-              </div>
-            )}
+          <CardContent className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+            {messages.map((msg, index) => {
+              const isLastMsg = index === messages.length - 1;
+              return (
+                <ChatMessageItem
+                  key={msg.id}
+                  msg={msg}
+                  isStreaming={isLastMsg && isStreaming}
+                  statusText={isLastMsg ? activeToolStatus : undefined}
+                />
+              );
+            })}
             <div ref={chatEndRef} />
           </CardContent>
 
-          {/* Bottom Query Input Form */}
-          <div className="p-4 border-t border-border/40 bg-card shrink-0 space-y-2">
-            {isListening && (
-              <div className="text-xs font-semibold text-primary flex items-center gap-2 animate-pulse">
-                <Mic className="h-4 w-4 animate-bounce text-primary" />
-                <span>Listening... speak your question now.</span>
+          {/* Bottom Input Console Form */}
+          <div className="p-3 border-t border-border/40 bg-card shrink-0 space-y-2">
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*,.pdf"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+
+            {/* Attached File Preview Badge */}
+            {selectedFile && (
+              <div className="flex items-center gap-2 p-1.5 px-3 rounded-xl bg-primary/10 border border-primary/20 text-xs font-semibold text-primary w-fit">
+                <Paperclip className="h-3.5 w-3.5" />
+                <span className="truncate max-w-[220px]">{selectedFile.file.name}</span>
+                <button
+                  type="button"
+                  onClick={handleRemoveFile}
+                  className="ml-1 text-primary/70 hover:text-rose-500 transition-colors p-0.5 rounded"
+                  title="Remove attachment"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             )}
+
             <form
               onSubmit={(e) => {
-                e.preventDefault()
-                handleSendMessage()
+                e.preventDefault();
+                handleSendMessage();
               }}
               className="flex items-center gap-2"
             >
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-xl h-11 w-11 shrink-0 hover:bg-primary/10"
+                title="Attach receipt or document for AI Vision analysis"
+              >
+                <Paperclip className="h-4 w-4 text-primary" />
+              </Button>
+
               <Input
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                placeholder="Ask anything about your money, e.g. 'How much did I spend on dining?'..."
+                placeholder="Ask anything about your money, e.g. 'How much did I spend this month?'..."
                 className="flex-1 rounded-xl h-11 text-sm font-semibold"
               />
+
               <Button
-                type="button"
-                variant={isListening ? "destructive" : "outline"}
-                size="icon"
-                onClick={isListening ? stopListening : startListening}
-                className={`rounded-xl h-11 w-11 shrink-0 ${isListening ? "animate-pulse" : "hover:bg-primary/10"}`}
-                title="Dictate prompt with Voice Mic"
+                type="submit"
+                disabled={(!inputQuery.trim() && !selectedFile) || isStreaming}
+                className="rounded-xl h-11 px-5 font-bold gap-2 bg-primary text-primary-foreground"
               >
-                <Mic className={`h-4 w-4 ${isListening ? "animate-bounce" : "text-primary"}`} />
-              </Button>
-              <Button type="submit" disabled={!inputQuery.trim() || isTyping} className="rounded-xl h-11 px-5 font-bold gap-2 bg-primary text-primary-foreground">
                 <span>Send</span> <Send className="h-4 w-4" />
               </Button>
             </form>
           </div>
-
         </Card>
 
-        {/* Right Column: Suggested Questions & Recent Conversations (4 cols) */}
-        <div className="lg:col-span-4 space-y-6 flex flex-col justify-between h-full">
-          {/* Suggested Questions Card */}
-          <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Lightbulb className="h-4 w-4 text-amber-500" /> Suggested Prompts
-              </CardTitle>
-              <CardDescription className="text-xs">Click any prompt to instantly query AI</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {SUGGESTED_QUESTIONS.map((q, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSendMessage(q)}
-                  className="w-full text-left p-3 rounded-xl border border-border/50 bg-muted/20 hover:bg-primary/5 hover:border-primary/30 transition-all text-xs font-semibold text-foreground flex items-center justify-between group"
-                >
-                  <span>"{q}"</span>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                </button>
-              ))}
-            </CardContent>
-          </Card>
-
-          {/* Recent Conversations Card */}
-          <Card className="shadow-sm border-border/60 rounded-2xl bg-card flex-1 flex flex-col">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-primary" /> Conversation History
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5 flex-1">
-              {RECENT_CONVERSATIONS.map((conv) => (
-                <div key={conv.id} className="p-3 rounded-xl border border-border/40 bg-muted/10 hover:bg-muted/30 transition-colors flex items-center justify-between cursor-pointer">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-foreground">{conv.title}</p>
-                    <p className="text-[10px] text-muted-foreground font-semibold">{conv.date} • {conv.count}</p>
-                  </div>
-                  <Badge variant="outline" className="text-[10px] font-bold">Active</Badge>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+        {/* Right Column: Suggested Questions & Conversation Sidebar (4 cols) */}
+        <div className="lg:col-span-4 gap-4 flex flex-col h-full min-h-0 overflow-hidden">
+          <SuggestedPrompts onSelectPrompt={(p) => handleSendMessage(p)} />
+          <ConversationSidebar
+            conversations={conversations}
+            activeId={activeConversationId}
+            onSelectConversation={handleSelectConversation}
+            onNewChat={handleNewChat}
+            onDeleteConversation={handleDeleteConversation}
+          />
         </div>
       </motion.div>
+
+      {/* Receipt Upload Modal */}
+      <ReceiptUploadModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        onUploadReceipt={(base64, mime, promptMsg) => {
+          handleSendMessage(promptMsg, base64, mime);
+        }}
+      />
     </motion.div>
-  )
+  );
 }

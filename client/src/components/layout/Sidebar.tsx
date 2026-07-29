@@ -58,7 +58,7 @@ export function Sidebar({ className }: React.HTMLAttributes<HTMLDivElement>) {
   }
 
   return (
-    <nav className={cn("hidden lg:flex flex-col w-[260px] border-r border-border/40 bg-background h-[calc(100vh-3.5rem)]", className)}>
+    <nav className={cn("hidden lg:flex flex-col w-[260px] border-r border-border/40 bg-background sticky top-16 h-[calc(100vh-4rem)] shrink-0", className)}>
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
         <div className="space-y-1">
           <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
@@ -76,7 +76,7 @@ export function Sidebar({ className }: React.HTMLAttributes<HTMLDivElement>) {
         </div>
       </div>
 
-      <div className="p-3 border-t border-border/40 space-y-1">
+      <div className="mt-auto p-3 border-t border-border/40 space-y-1">
         {renderLink(sidebarSettingsItem)}
       </div>
     </nav>

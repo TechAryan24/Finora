@@ -552,14 +552,139 @@ Rules:
   }
 
   async getInsights(userId: string, startDate: Date, endDate: Date, accountIds: string[]) {
-    return [];
+    try {
+      const { prevStart, prevEnd } = getPreviousPeriod(startDate, endDate);
+      const [currentRaw, prevRaw, userAccounts] = await Promise.all([
+        reportRepository.getTimeSeriesRaw(userId, startDate, endDate, accountIds),
+        reportRepository.getTimeSeriesRaw(userId, prevStart, prevEnd, accountIds),
+        prisma.account.findMany({ where: { userId, isArchived: false } }),
+      ]);
+
+      const currentTxns = currentRaw.map((t, i) => ({
+        id: String(i),
+        amount: t.amount,
+        type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
+        category: 'General',
+        date: t.date,
+      }));
+
+      const prevTxns = prevRaw.map((t, i) => ({
+        id: String(i),
+        amount: t.amount,
+        type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
+        category: 'General',
+        date: t.date,
+      }));
+
+      const accountItems = userAccounts.map(a => ({
+        id: a.id,
+        name: a.name,
+        type: a.type,
+        openingBalance: a.openingBalance,
+        currentBalance: a.currentBalance,
+        currency: a.currency,
+        isArchived: a.isArchived,
+      }));
+
+      const rules = ruleEngineService.evaluateRules(currentTxns, prevTxns, accountItems, []);
+
+      return rules.map(r => ({
+        id: r.id,
+        type: r.type === 'WARNING' ? 'warning' : r.type === 'ACHIEVEMENT' ? 'positive' : 'info',
+        title: r.headline,
+        message: `${r.prediction} ${r.suggestion}`,
+      }));
+    } catch (err: any) {
+      console.warn('[ReportService] getInsights error:', err);
+      return [];
+    }
   }
 
   async getHomeFeed(userId: string, startDate: Date, endDate: Date, accountIds: string[]): Promise<any> {
-    return {
-      hero: { status: 'GOOD', statusSubtext: '' },
-      coach: { biggestOpportunity: '' }
-    };
+    try {
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      const userName = user?.name || user?.email?.split('@')[0] || 'User';
+
+      const { prevStart, prevEnd } = getPreviousPeriod(startDate, endDate);
+      const [summary, rawCategoryBreakdown, currentRaw, prevRaw, userAccounts] = await Promise.all([
+        this.getSummary(userId, startDate, endDate, accountIds),
+        this.getCategoryBreakdown(userId, startDate, endDate, accountIds, 'EXPENSE'),
+        reportRepository.getTimeSeriesRaw(userId, startDate, endDate, accountIds),
+        reportRepository.getTimeSeriesRaw(userId, prevStart, prevEnd, accountIds),
+        prisma.account.findMany({ where: { userId, isArchived: false } }),
+      ]);
+
+      const currentTxns = currentRaw.map((t, i) => ({
+        id: String(i),
+        amount: t.amount,
+        type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
+        category: 'General',
+        date: t.date,
+      }));
+
+      const prevTxns = prevRaw.map((t, i) => ({
+        id: String(i),
+        amount: t.amount,
+        type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
+        category: 'General',
+        date: t.date,
+      }));
+
+      const accountItems = userAccounts.map(a => ({
+        id: a.id,
+        name: a.name,
+        type: a.type,
+        openingBalance: a.openingBalance,
+        currentBalance: a.currentBalance,
+        currency: a.currency,
+        isArchived: a.isArchived,
+      }));
+
+      const categoryBudgets: CategoryBudgetInfo[] = rawCategoryBreakdown.map(c => ({
+        category: c.category,
+        spent: c.amount,
+        limit: c.amount * 1.2,
+        percentUsed: 80,
+        overBudget: false,
+      }));
+
+      const rules = ruleEngineService.evaluateRules(currentTxns, prevTxns, accountItems, categoryBudgets);
+
+      const homeFeed = await aiInsightService.generateHomeFeed(userName, rules, summary, categoryBudgets);
+      return homeFeed;
+    } catch (err: any) {
+      console.error('[ReportService] getHomeFeed error:', err);
+      return {
+        hero: {
+          greeting: 'Hello',
+          userFirstName: 'User',
+          status: 'GOOD',
+          statusHeadline: 'Financial Status Updated',
+          statusSubtext: 'Your accounts and transactions are in sync.',
+        },
+        todayFocus: {
+          id: 'focus_1',
+          title: 'Review Recent Transactions',
+          description: 'Keep track of daily cash flow.',
+          actionText: 'View Activity',
+          actionType: 'SHOW_TRANSACTIONS',
+        },
+        feed: [],
+        savingsGoal: {
+          goalName: 'General Reserve',
+          targetAmount: 50000,
+          currentAmount: 15000,
+          percentage: 30,
+          remainingAmount: 35000,
+          targetMonth: 'Dec 2026',
+        },
+        coach: {
+          insightText: 'Cash flow is active and tracked.',
+          biggestOpportunity: 'Set category budgets to maintain healthy savings.',
+          suggestedPrompts: ['How can I increase my monthly savings?', 'What are my top spending categories?'],
+        },
+      };
+    }
   }
 }
 

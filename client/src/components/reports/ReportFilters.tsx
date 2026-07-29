@@ -94,11 +94,6 @@ interface ReportFiltersProps {
 }
 
 export default function ReportFiltersBar({ filters, accounts, onChange }: ReportFiltersProps) {
-  const activePreset = useMemo(
-    () => DATE_PRESETS.find((p) => p.value === filters.preset),
-    [filters.preset]
-  );
-
   const handlePreset = (value: string) => {
     const p = DATE_PRESETS.find((x) => x.value === value);
     if (!p) return;
@@ -155,13 +150,6 @@ export default function ReportFiltersBar({ filters, accounts, onChange }: Report
           </Select>
         </div>
       </div>
-
-      {/* Active range display */}
-      {activePreset && (
-        <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-          {activePreset.label} · {filters.startDate} → {filters.endDate}
-        </p>
-      )}
     </div>
   );
 }

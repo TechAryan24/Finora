@@ -21,10 +21,9 @@ function catColor(cat: string, i: number) {
 
 interface LargestTransactionsProps {
   data: LargestTransaction[];
-  totalCount?: number;
 }
 
-export default function LargestTransactions({ data, totalCount }: LargestTransactionsProps) {
+export default function LargestTransactions({ data }: LargestTransactionsProps) {
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
 
@@ -72,7 +71,7 @@ export default function LargestTransactions({ data, totalCount }: LargestTransac
           </Link>
         </div>
         <CardDescription>
-          Top 5 largest transactions {totalCount ? `out of ${totalCount} total` : ''}
+          Top 5 largest transactions in selected period
         </CardDescription>
       </CardHeader>
 

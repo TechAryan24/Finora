@@ -3,8 +3,8 @@ import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { mockAccounts, mockTransactions } from "@/lib/mock-data"
 import { Plus, Wallet, ArrowRight, Building2, CreditCard, ArrowRightLeft, Link as LinkIcon, Loader2 } from "lucide-react"
+import { Loader } from "@/components/ui/Loader"
 import { motion } from "framer-motion"
 import { accountService, type Account } from "@/services/accountService"
 import { transactionService, type Transaction } from "@/services/transactionService"
@@ -102,8 +102,9 @@ export default function Accounts() {
 
   if (loading) {
     return (
-      <div className="flex h-[50vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex h-[50vh] flex-col items-center justify-center gap-4">
+        <Loader size={40} />
+        <p className="text-xs font-bold text-muted-foreground animate-pulse">Fetching account balances & database details...</p>
       </div>
     )
   }

@@ -71,64 +71,140 @@ export const userService = {
       },
     });
 
-    // Auto-provision initial accounts ONLY for brand-new user registration (not on existing user re-sync)
-    if (!existingUser) {
-      const accountCount = await prisma.account.count({ where: { userId: user.id } });
-      if (accountCount === 0) {
-        console.log(`Auto-provisioning initial financial accounts for new user ${user.email} (${user.id})...`);
-        await prisma.account.create({
-          data: {
-            userId: user.id,
-            name: "HDFC Savings Account",
-            type: "SAVINGS",
-            currency: "INR",
-            openingBalance: 5000 / BASE_RATE,
-            currentBalance: 8500 / BASE_RATE,
-            isDefault: true,
+    // Auto-provision initial accounts for any user with 0 accounts
+    const accountCount = await prisma.account.count({ where: { userId: user.id } });
+    if (accountCount === 0) {
+      console.log(`Auto-provisioning initial financial accounts & transactions for user ${user.email} (${user.id})...`);
+      const hdfc = await prisma.account.create({
+        data: {
+          userId: user.id,
+          name: "HDFC Savings Account",
+          type: "SAVINGS",
+          currency: "INR",
+          openingBalance: 50000,
+          currentBalance: 73927.95,
+          isDefault: true,
+        },
+      });
+
+      await prisma.account.create({
+        data: {
+          userId: user.id,
+          name: "ICICI Credit Card",
+          type: "CREDIT_CARD",
+          currency: "INR",
+          openingBalance: 0,
+          currentBalance: -4500,
+          isDefault: false,
+        },
+      });
+
+      // Provision initial seed transactions
+      const now = new Date();
+      await prisma.transaction.createMany({
+        data: [
+          {
+            accountId: hdfc.id,
+            amount: 35000,
+            type: "INCOME",
+            category: "Salary & Income",
+            merchant: "TCS",
+            description: "Monthly salary",
+            date: new Date(now.getTime() - 2 * 86400000),
+            paymentMethod: "Net Banking",
+            status: "COMPLETED",
           },
-        });
-
-        await prisma.account.create({
-          data: {
-            userId: user.id,
-            name: "ICICI Credit Card",
-            type: "CREDIT_CARD",
-            currency: "INR",
-            openingBalance: 0,
-            currentBalance: -450 / BASE_RATE,
-            isDefault: false,
+          {
+            accountId: hdfc.id,
+            amount: 3500,
+            type: "EXPENSE",
+            category: "Groceries",
+            merchant: "Dmart",
+            description: "Buying essential groceries",
+            date: new Date(now.getTime() - 2 * 86400000),
+            paymentMethod: "Debit Card",
+            status: "COMPLETED",
           },
-        });
-
-        // Provision initial monthly budget for current month
-        const now = new Date();
-        const m = now.getMonth() + 1;
-        const y = now.getFullYear();
-
-        const mb = await prisma.monthlyBudget.create({
-          data: {
-            userId: user.id,
-            month: m,
-            year: y,
-            name: `Monthly Budget ${m}/${y}`,
-            totalAmount: 8000 / BASE_RATE,
+          {
+            accountId: hdfc.id,
+            amount: 2000,
+            type: "EXPENSE",
+            category: "Entertainment",
+            merchant: "Netflix",
+            description: "3 month Netflix subscription",
+            date: new Date(now.getTime() - 2 * 86400000),
+            paymentMethod: "Credit Card",
+            status: "COMPLETED",
           },
-        });
+          {
+            accountId: hdfc.id,
+            amount: 500,
+            type: "EXPENSE",
+            category: "Food & Dining",
+            merchant: "Dominos",
+            description: "Pizza party",
+            date: new Date(now.getTime() - 1 * 86400000),
+            paymentMethod: "UPI",
+            status: "COMPLETED",
+          },
+          {
+            accountId: hdfc.id,
+            amount: 5000,
+            type: "EXPENSE",
+            category: "Health & Medical",
+            merchant: "Apollo Hospital",
+            description: "Monthly routine checkup",
+            date: now,
+            paymentMethod: "Credit Card",
+            status: "COMPLETED",
+          },
+        ],
+      });
 
-        await prisma.categoryBudget.createMany({
-          data: [
-            { budgetId: mb.id, category: "Food & Dining", limit: 2000 / BASE_RATE },
-            { budgetId: mb.id, category: "Groceries", limit: 2000 / BASE_RATE },
-            { budgetId: mb.id, category: "Transportation", limit: 1000 / BASE_RATE },
-            { budgetId: mb.id, category: "Bills & Utilities", limit: 1500 / BASE_RATE },
-            { budgetId: mb.id, category: "Shopping", limit: 1000 / BASE_RATE },
-            { budgetId: mb.id, category: "Entertainment", limit: 500 / BASE_RATE },
-          ],
-        });
-      }
+      // Provision initial monthly budget for current month
+      const m = now.getMonth() + 1;
+      const y = now.getFullYear();
+
+      const mb = await prisma.monthlyBudget.create({
+        data: {
+          userId: user.id,
+          month: m,
+          year: y,
+          name: `Monthly Budget ${m}/${y}`,
+          totalAmount: 80000,
+        },
+      });
+
+      await prisma.categoryBudget.createMany({
+        data: [
+          { budgetId: mb.id, category: "Food & Dining", limit: 20000 },
+          { budgetId: mb.id, category: "Groceries", limit: 20000 },
+          { budgetId: mb.id, category: "Transportation", limit: 10000 },
+          { budgetId: mb.id, category: "Bills & Utilities", limit: 15000 },
+          { budgetId: mb.id, category: "Shopping", limit: 10000 },
+          { budgetId: mb.id, category: "Entertainment", limit: 5000 },
+        ],
+      });
     }
 
     return user;
+  },
+
+  /**
+   * Find primary user for development fallback
+   */
+  async findPrimaryUserForDev() {
+    const users = await prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      include: { preference: true },
+    });
+    if (users.length === 0) return null;
+    // Prefer user with accounts/transactions
+    const withAccounts = await prisma.user.findFirst({
+      where: { accounts: { some: {} } },
+      include: { preference: true },
+    });
+    return withAccounts || users[0];
   },
 
   /**
@@ -167,14 +243,23 @@ export const userService = {
   },
 
   /**
-   * Update User Avatar
+   * Update User Avatar in Database
    */
   async updateAvatar(id: string, avatarUrl: string) {
-    return prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { id },
       data: { avatarUrl },
       include: { preference: true },
     })
+
+    // Ensure user_preferences row exists and is in sync
+    await prisma.userPreference.upsert({
+      where: { userId: id },
+      update: {},
+      create: { userId: id },
+    })
+
+    return updatedUser
   },
 
   /**

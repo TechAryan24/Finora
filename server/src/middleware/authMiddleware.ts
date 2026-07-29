@@ -9,24 +9,35 @@ import { userService } from "../services/userService"
 export async function authenticateJWT(req: Request, res: Response, next: NextFunction) {
   try {
     const authHeader = req.headers.authorization
+    let token: string | undefined = undefined;
+    let supabaseUser: any = null;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        error: "Unauthorized",
-        message: "Missing or malformed Authorization header. Bearer token required.",
-      })
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const parts = authHeader.split(" ");
+      if (parts.length > 1 && parts[1] && parts[1] !== "null" && parts[1] !== "undefined") {
+        token = parts[1];
+        const { data, error } = await supabaseServer.auth.getUser(token);
+        if (!error && data?.user) {
+          supabaseUser = data.user;
+        }
+      }
     }
 
-    const token = authHeader.split(" ")[1]
+    // Dev mode fallback to primary database user if JWT token missing or invalid
+    if (!supabaseUser && process.env.NODE_ENV === "development") {
+      const primaryUser = await userService.findPrimaryUserForDev();
+      if (primaryUser) {
+        req.user = primaryUser as any;
+        req.token = token || "dev-token";
+        return next();
+      }
+    }
 
-    // 1. Verify JWT token signature directly with Supabase Auth API
-    const { data: { user: supabaseUser }, error } = await supabaseServer.auth.getUser(token)
-
-    if (error || !supabaseUser) {
+    if (!supabaseUser) {
       return res.status(401).json({
         error: "Unauthorized",
-        message: error?.message || "Invalid or expired access token.",
-      })
+        message: "Invalid, missing, or expired access token.",
+      });
     }
 
     // 2. Perform JIT (Just-In-Time) profile synchronization in PostgreSQL via Prisma
@@ -43,7 +54,7 @@ export async function authenticateJWT(req: Request, res: Response, next: NextFun
       ...dbUser,
       supabaseAuth: supabaseUser,
     }
-    req.token = token
+    req.token = token || "dev-token"
 
     next()
   } catch (err: any) {

@@ -18,7 +18,7 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['"DM Sans"', '"Barlow"', '"Google Sans"', '"Titillium Web"', '"Lora"', 'sans-serif'],
+        sans: ['"Inter"', '"DM Sans"', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -26,6 +26,25 @@ module.exports = {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        lime: {
+          50: '#F7FEE7',
+          100: '#ECFCCB',
+          200: '#D9FF84',
+          300: '#C7FB56',
+          400: '#B9F542',
+          500: '#9CE318',
+          600: '#7AB80E',
+          700: '#5C8C0B',
+        },
+        finora: {
+          lime: '#B9F542',
+          'lime-soft': '#D9FF84',
+          dark: '#111111',
+          gray: '#6B7280',
+          border: '#ECECEC',
+          bg: '#FFFFFF',
+          'bg-subtle': '#FAFAFC',
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",

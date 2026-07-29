@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Loader } from '@/components/ui/Loader';
 import { motion } from 'framer-motion';
 import {
   Sparkles,
@@ -13,14 +14,12 @@ import {
   Scale,
   HeartPulse,
   Award,
-  Loader2,
   TrendingUp,
   TrendingDown,
   Clock,
   Zap,
   Bot,
   ShieldCheck,
-  Calendar,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -83,9 +82,9 @@ export default function HealthScore() {
   if (loading) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-9 w-9 animate-spin text-primary" />
-          <p className="text-xs font-bold text-muted-foreground">Calculating Database Health Score...</p>
+        <div className="flex flex-col items-center gap-4">
+          <Loader size={40} />
+          <p className="text-xs font-bold text-muted-foreground animate-pulse">Calculating Database Health Score...</p>
         </div>
       </div>
     );

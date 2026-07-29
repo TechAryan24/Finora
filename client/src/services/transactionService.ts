@@ -143,7 +143,7 @@ export const transactionService = {
       params,
       responseType: 'blob',
     });
-    
+
     // Trigger file download in browser
     const url = window.URL.createObjectURL(new Blob([response.data]));
     const link = document.createElement('a');
@@ -153,19 +153,6 @@ export const transactionService = {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
-  },
-
-  parseVoiceTransaction: async (text: string): Promise<{
-    rawPrompt: string;
-    amount: number;
-    merchant: string;
-    category: string;
-    type: 'EXPENSE' | 'INCOME' | 'TRANSFER';
-    description: string;
-    paymentMethod: string;
-  }> => {
-    const response = await apiClient.post('/transactions/parse-voice', { text });
-    return response.data.data;
   },
 };
 

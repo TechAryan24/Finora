@@ -1,11 +1,13 @@
 import express, { Request, Response } from "express"
 import cors from "cors"
 import dotenv from "dotenv"
+import { unifiedGeminiClient } from "./ai/client/geminiClient"
 import authRoutes from "./routes/authRoutes"
 import userRoutes from "./routes/userRoutes"
 
-// 1. Load environment variables from .env file
+// 1. Load environment variables & initialize Gemini AI client configuration
 dotenv.config()
+unifiedGeminiClient.initAndValidateConfig()
 
 const app = express()
 const PORT = process.env.PORT || 5000
@@ -45,6 +47,9 @@ import budgetRoutes from "./routes/budget.route"
 import currencyRoutes from "./routes/currency.route"
 import reportRoutes from "./routes/report.route"
 import receiptRoutes from "./routes/receipt.route"
+import copilotRoutes from "./ai/routes/copilot.routes"
+import forecastRoutes from "./routes/forecast.route"
+import notificationRoutes from "./routes/notification.route"
 
 // 5. Mount API Routes
 app.use("/api/auth", authRoutes)
@@ -55,6 +60,9 @@ app.use("/api/budgets", budgetRoutes)
 app.use("/api/currency", currencyRoutes)
 app.use("/api/reports", reportRoutes)
 app.use("/api/receipts", receiptRoutes)
+app.use("/api/copilot", copilotRoutes)
+app.use("/api/forecast", forecastRoutes)
+app.use("/api/notifications", notificationRoutes)
 
 
 // 6. Server Health Check Endpoint

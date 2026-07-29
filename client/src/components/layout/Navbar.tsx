@@ -1,9 +1,11 @@
-import { Menu, Search, Bell, Settings } from "lucide-react"
+import { useEffect } from "react"
+import { Menu, Search, Settings, LogOut, User } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { Bot } from "lucide-react"
+import { NotificationDropdown } from "@/components/notifications/NotificationDropdown"
 import { Link, useNavigate } from "react-router-dom"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,12 +14,23 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useAuth } from "@/hooks/useAuth"
 
 export function Navbar() {
-  const { user, dbUser, logout } = useAuth()
+  const { user, dbUser, logout, syncUserWithBackend } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const handleProfileUpdate = () => {
+      syncUserWithBackend().catch(() => {})
+    }
+    window.addEventListener('userProfileUpdated', handleProfileUpdate)
+    window.addEventListener('financialDataChanged', handleProfileUpdate)
+    return () => {
+      window.removeEventListener('userProfileUpdated', handleProfileUpdate)
+      window.removeEventListener('financialDataChanged', handleProfileUpdate)
+    }
+  }, [syncUserWithBackend])
 
   // User details fallback order: PostgreSQL dbUser -> Supabase user metadata -> Email fallback
   const displayName =
@@ -43,11 +56,9 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
       <div className="flex h-16 items-center px-4 md:px-6">
-        <Link to="/" className="mr-8 flex items-center space-x-2 group">
-          <div className="bg-[#635BFF] p-1.5 rounded-lg transition-transform group-hover:scale-105 shadow-md shadow-[#635BFF]/30">
-            <Bot className="h-5 w-5 text-white" />
-          </div>
-          <span className="hidden font-bold text-xl sm:inline-block tracking-tight text-foreground">AI Finance</span>
+        <Link to="/" className="mr-8 flex items-center space-x-2.5 group">
+          <img src="/finora-logo.png" alt="Finora Logo" className="w-9 h-9 object-contain group-hover:scale-105 transition-transform drop-shadow-md" />
+          <span className="hidden font-extrabold text-xl sm:inline-block tracking-tight text-foreground">Finora</span>
         </Link>
 
         <button className="inline-flex items-center justify-center rounded-md font-medium transition-colors hover:bg-muted h-9 w-9 md:hidden mr-2">
@@ -68,10 +79,7 @@ export function Navbar() {
           </div>
 
           <nav className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 text-muted-foreground hover:text-foreground">
-              <Bell className="h-5 w-5" />
-              <span className="sr-only">Notifications</span>
-            </Button>
+            <NotificationDropdown />
             <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 text-muted-foreground hover:text-foreground" asChild>
               <Link to="/settings">
                 <Settings className="h-5 w-5" />
@@ -81,33 +89,46 @@ export function Navbar() {
 
             <ThemeToggle />
             
+            {/* User Profile Avatar with Dropdown Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-10 w-10 rounded-full ml-1 hover:ring-2 hover:ring-[#635BFF]/30 transition-all border border-border/50">
-                  <Avatar className="h-9 w-9">
+                <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:ring-offset-2 transition-transform hover:scale-105 cursor-pointer ml-1">
+                  <Avatar className="h-9 w-9 border border-border/50">
                     {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} />}
-                    <AvatarFallback className="bg-[#635BFF]/10 text-[#635BFF] font-bold">{initials}</AvatarFallback>
+                    <AvatarFallback className="bg-[#4F46E5]/10 text-[#4F46E5] font-bold">{initials}</AvatarFallback>
                   </Avatar>
-                </Button>
+                </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
-                <DropdownMenuLabel className="font-normal">
+
+              <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 shadow-xl border border-border bg-popover">
+                <DropdownMenuLabel className="font-normal p-2">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-semibold leading-none text-foreground">{displayName}</p>
-                    <p className="text-xs leading-none text-muted-foreground truncate">
-                      {userEmail}
-                    </p>
+                    <p className="text-sm font-extrabold text-foreground leading-none">{displayName}</p>
+                    <p className="text-xs text-muted-foreground leading-none font-medium truncate">{userEmail}</p>
                   </div>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/settings" className="cursor-pointer">Settings</Link>
+                
+                <DropdownMenuSeparator className="my-1" />
+
+                <DropdownMenuItem asChild className="rounded-xl cursor-pointer py-2 px-2.5 text-xs font-semibold">
+                  <Link to="/settings" className="flex items-center gap-2 text-foreground">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span>Account Settings</span>
+                  </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10" onClick={handleLogout}>
-                  Log out
+
+                <DropdownMenuSeparator className="my-1" />
+
+                <DropdownMenuItem 
+                  onClick={handleLogout}
+                  className="rounded-xl cursor-pointer py-2 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 focus:bg-rose-50 dark:focus:bg-rose-950/50 flex items-center gap-2"
+                >
+                  <LogOut className="h-4 w-4 text-rose-500" />
+                  <span>Log out</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+
           </nav>
         </div>
       </div>

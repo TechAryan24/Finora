@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Camera, Mic, Bot, BarChart3 } from 'lucide-react';
+import { Camera, PlusCircle, Bot, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface QuickAIActionsProps {
@@ -23,8 +23,8 @@ export function QuickAIActions({
       onClick: onScanReceipt,
     },
     {
-      label: 'Record Voice Expense',
-      icon: <Mic className="h-4 w-4 text-purple-500" />,
+      label: 'Add Transaction',
+      icon: <PlusCircle className="h-4 w-4 text-purple-500" />,
       bg: 'hover:bg-purple-500/10 hover:border-purple-500/30',
       onClick: onVoiceExpense,
     },

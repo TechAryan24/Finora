@@ -18,11 +18,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, ArrowRightLeft, TrendingDown, TrendingUp, Tag, Paperclip, CreditCard, Mic, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Loader2, ArrowRightLeft, TrendingDown, TrendingUp } from 'lucide-react';
 import type { Account } from '@/services/accountService';
 import { transactionService } from '@/services/transactionService';
 import { useCurrency } from '@/context/CurrencyContext';
-import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 
 interface AddTransactionModalProps {
   isOpen: boolean;
@@ -31,7 +30,6 @@ interface AddTransactionModalProps {
   onSuccess: () => void;
   defaultAccountId?: string;
   initialType?: 'EXPENSE' | 'INCOME' | 'TRANSFER';
-  autoStartVoice?: boolean;
 }
 
 const CATEGORIES = [
@@ -71,44 +69,14 @@ export default function AddTransactionModal({
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState<string>('UPI');
   const [tagsInput, setTagsInput] = useState<string>('');
-  const [receiptUrl, setReceiptUrl] = useState<string>('');
+  const [receiptUrl] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [voiceSuccessMsg, setVoiceSuccessMsg] = useState<string | null>(null);
-  const [isParsingVoice, setIsParsingVoice] = useState<boolean>(false);
-
-  const handleVoiceTranscript = async (text: string) => {
-    try {
-      setIsParsingVoice(true);
-      setError(null);
-      const parsed = await transactionService.parseVoiceTransaction(text);
-      if (parsed) {
-        if (parsed.amount > 0) setAmount(parsed.amount.toString());
-        if (parsed.merchant) setMerchant(parsed.merchant);
-        if (parsed.category) setCategory(parsed.category);
-        if (parsed.type) setType(parsed.type);
-        if (parsed.description) setDescription(parsed.description);
-        if (parsed.paymentMethod) setPaymentMethod(parsed.paymentMethod);
-        setVoiceSuccessMsg(`Extracted via Gemini AI: "${text}"`);
-        setStep(2);
-      }
-    } catch (err: any) {
-      setError('Could not extract details from voice input. Please enter manually.');
-    } finally {
-      setIsParsingVoice(false);
-    }
-  };
-
-  const { isListening, startListening, stopListening, error: voiceError } = useVoiceRecognition({
-    onTranscript: handleVoiceTranscript,
-    onError: (err) => setError(`Voice error: ${err}`),
-  });
 
   useEffect(() => {
     if (isOpen) {
       setError(null);
-      setVoiceSuccessMsg(null);
       setStep(1);
       setType(initialType);
       
@@ -119,7 +87,6 @@ export default function AddTransactionModal({
       setToAccountId(otherAcc);
     }
   }, [isOpen, defaultAccountId, accounts, initialType]);
-
 
   const handleSubmit = async () => {
     setError(null);
@@ -202,47 +169,12 @@ export default function AddTransactionModal({
               {type === 'TRANSFER' && <ArrowRightLeft className="h-6 w-6 text-purple-500" />}
               {step === 1 ? 'Step 1: Select Type & Account' : 'Step 2: Enter Details'}
             </DialogTitle>
-
-            <Button
-              type="button"
-              variant={isListening ? 'destructive' : 'outline'}
-              size="sm"
-              onClick={isListening ? stopListening : startListening}
-              className={`rounded-xl font-bold gap-1.5 text-xs transition-all ${
-                isListening ? 'animate-pulse' : 'hover:bg-primary/10 hover:text-primary'
-              }`}
-              title="Speak transaction command (e.g. 'Spent $20 on coffee')"
-            >
-              <Mic className={`h-4 w-4 ${isListening ? 'animate-bounce' : 'text-primary'}`} />
-              <span>{isListening ? 'Listening...' : 'Voice Input'}</span>
-            </Button>
           </div>
 
           <DialogDescription className="text-sm font-medium">
-            {step === 1 ? 'Choose transaction type or click Voice Input to dictate.' : 'Provide transaction amount, merchant, and notes.'}
+            {step === 1 ? 'Choose transaction type and target account.' : 'Provide transaction amount, merchant, and notes.'}
           </DialogDescription>
         </DialogHeader>
-
-        {isListening && (
-          <div className="p-3 rounded-xl bg-primary/10 border border-primary/30 text-primary text-xs font-semibold flex items-center gap-2 animate-pulse">
-            <Mic className="h-4 w-4 text-primary animate-spin" />
-            <span>Listening... Speak naturally (e.g. "Spent 20 dollars on coffee at Starbucks")</span>
-          </div>
-        )}
-
-        {isParsingVoice && (
-          <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-600 dark:text-purple-400 text-xs font-semibold flex items-center gap-2">
-            <Sparkles className="h-4 w-4 animate-spin text-purple-500" />
-            <span>Parsing speech with Gemini AI...</span>
-          </div>
-        )}
-
-        {voiceSuccessMsg && (
-          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-            <span>{voiceSuccessMsg}</span>
-          </div>
-        )}
 
         {error && (
           <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold">
@@ -427,9 +359,9 @@ export default function AddTransactionModal({
             )}
 
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Notes / AI Context</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Notes</Label>
               <Textarea
-                placeholder="Optional notes or context for AI copilot..."
+                placeholder="Optional transaction notes..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="rounded-xl resize-none h-20"

@@ -41,7 +41,11 @@ export class TransactionRepository {
     if (query.startDate || query.endDate) {
       where.date = {};
       if (query.startDate) where.date.gte = new Date(query.startDate);
-      if (query.endDate) where.date.lte = new Date(query.endDate);
+      if (query.endDate) {
+        const endDateObj = new Date(query.endDate);
+        endDateObj.setHours(23, 59, 59, 999);
+        where.date.lte = endDateObj;
+      }
     }
 
     // Filter by amount range

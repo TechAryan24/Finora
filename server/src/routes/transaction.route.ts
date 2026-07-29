@@ -11,7 +11,6 @@ router.post('/', (req, res) => transactionController.createTransaction(req, res)
 router.get('/', (req, res) => transactionController.getTransactions(req, res));
 router.get('/export/csv', (req, res) => transactionController.exportCSV(req, res));
 router.post('/transfer', (req, res) => transactionController.transfer(req, res));
-router.post('/parse-voice', (req, res) => transactionController.parseVoice(req, res));
 router.delete('/bulk', (req, res) => transactionController.bulkDelete(req, res));
 
 router.get('/:id', (req, res) => transactionController.getTransactionById(req, res));

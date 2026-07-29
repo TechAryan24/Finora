@@ -111,10 +111,8 @@ export default function Login() {
 
         {/* Top Logo */}
         <Link to="/" className="relative z-20 flex items-center gap-3 hover:opacity-90 transition-opacity w-max">
-          <div className="bg-[#635BFF] p-2.5 rounded-xl shadow-lg shadow-[#635BFF]/30 flex items-center justify-center">
-            <Bot className="h-6 w-6 text-white" />
-          </div>
-          <span className="font-extrabold text-2xl tracking-tight text-white">AI Finance</span>
+          <img src="/finora-logo.png" alt="Finora Logo" className="w-10 h-10 object-contain drop-shadow-md" />
+          <span className="font-extrabold text-2xl tracking-tight text-white">Finora</span>
         </Link>
 
         {/* CENTER VISUAL: Glowing 3D Glassmorphism Cards & Robot */}
@@ -125,13 +123,9 @@ export default function Login() {
             <div className="absolute w-[380px] h-[380px] rounded-full border border-purple-500/20 animate-pulse pointer-events-none" />
             <div className="absolute w-[440px] h-[440px] rounded-full border border-purple-500/10 pointer-events-none" />
 
-            {/* Glowing Robot Head */}
+            {/* Glowing Robot Mascot */}
             <div className="absolute left-[-20px] top-1/3 -translate-y-1/2 z-30 transform -rotate-6">
-              <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-[#635BFF] to-[#A855F7] p-0.5 shadow-[0_0_40px_rgba(168,85,247,0.5)]">
-                <div className="w-full h-full bg-[#12082B] rounded-[22px] flex items-center justify-center">
-                  <Bot className="h-10 w-10 text-purple-300 drop-shadow-[0_0_10px_rgba(168,85,247,0.8)]" />
-                </div>
-              </div>
+              <img src="/finora-logo.png" alt="Finora AI Mascot" className="w-20 h-20 object-contain drop-shadow-[0_0_25px_rgba(168,85,247,0.8)]" />
             </div>
 
             {/* Main Glass Card: Monthly Overview */}

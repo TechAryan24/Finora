@@ -13,6 +13,7 @@ import {
   type BudgetVsActual,
   type ReportInsight,
   type ReportFilters,
+  type HealthScoreResponse,
 } from '@/services/reportService';
 
 import ReportFiltersBar, { getDefaultFilters } from '@/components/reports/ReportFilters';
@@ -54,6 +55,7 @@ export default function Reports() {
 
   // Data state
   const [summary, setSummary] = useState<ReportSummary | null>(null);
+  const [healthScoreData, setHealthScoreData] = useState<HealthScoreResponse | null>(null);
   const [cashFlow, setCashFlow] = useState<CashFlowPoint[]>([]);
   const [expenseBreakdown, setExpenseBreakdown] = useState<CategoryBreakdownItem[]>([]);
   const [largestTxns, setLargestTxns] = useState<LargestTransaction[]>([]);
@@ -103,14 +105,17 @@ export default function Reports() {
         expenseData,
         largestData,
         insightsData,
+        healthData,
       ] = await Promise.all([
         reportService.getSummary(filters),
         reportService.getCategoryBreakdown(filters, 'EXPENSE'),
         reportService.getLargestTransactions(filters),
         reportService.getInsights(filters),
+        reportService.getHealthScore(filters).catch(() => null),
       ]);
 
       setSummary(summaryData);
+      setHealthScoreData(healthData);
       setLoadingKpi(false);
 
       setExpenseBreakdown(expenseData);
@@ -147,9 +152,9 @@ export default function Reports() {
             <LayoutDashboard className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight">Executive Financial Dashboard</h2>
+            <h2 className="text-2xl font-extrabold tracking-tight">Reports</h2>
             <p className="text-xs text-muted-foreground font-medium mt-0.5">
-              High-level overview of cash flow, budget performance, and key financial metrics
+              Financial performance overview and key metrics
             </p>
           </div>
         </div>
@@ -168,7 +173,7 @@ export default function Reports() {
       )}
 
       <motion.div variants={item}>
-        {loadingKpi || !summary ? <KpiSkeleton /> : <KpiCards data={summary} />}
+        {loadingKpi || !summary ? <KpiSkeleton /> : <KpiCards data={summary} healthScoreData={healthScoreData} />}
       </motion.div>
 
       {/* SECTION 2: Cash Flow Overview & Expense Breakdown */}

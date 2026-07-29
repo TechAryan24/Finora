@@ -20,11 +20,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  Edit2,
   Copy,
-  ArrowRightLeft,
   Building2,
-  Filter,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { transactionService, type Transaction, type TransactionFilterParams, type Pagination } from '@/services/transactionService';
@@ -33,6 +30,7 @@ import { useCurrency } from '@/context/CurrencyContext';
 import AddTransactionModal from '@/components/transactions/AddTransactionModal';
 import TransactionDetailDrawer from '@/components/transactions/TransactionDetailDrawer';
 import TransactionFilterBar from '@/components/transactions/TransactionFilterBar';
+import { Loader } from '@/components/ui/Loader';
 
 const getCategoryBadgeClass = (category: string, type: string) => {
   if (type === 'INCOME') return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30';
@@ -48,7 +46,7 @@ const getCategoryBadgeClass = (category: string, type: string) => {
 
 export default function Transactions() {
   const { format } = useCurrency();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const params = useParams<{ accountId?: string }>();
   const navigate = useNavigate();
 
@@ -71,7 +69,6 @@ export default function Transactions() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [selectedTxForDrawer, setSelectedTxForDrawer] = useState<Transaction | null>(null);
-  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState<boolean>(false);
   const [exporting, setExporting] = useState<boolean>(false);
 
@@ -314,8 +311,8 @@ export default function Transactions() {
                 <TableRow>
                   <TableCell colSpan={8} className="h-64 text-center">
                     <div className="flex flex-col items-center justify-center space-y-3">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <p className="text-sm font-medium text-muted-foreground">Loading transactions...</p>
+                      <Loader size={38} />
+                      <p className="text-xs font-bold text-muted-foreground animate-pulse">Loading database transactions...</p>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -479,7 +476,7 @@ export default function Transactions() {
         transaction={selectedTxForDrawer}
         isOpen={Boolean(selectedTxForDrawer)}
         onClose={() => setSelectedTxForDrawer(null)}
-        onEdit={(tx) => {
+        onEdit={() => {
           setSelectedTxForDrawer(null);
           // Edit flow trigger
           setIsAddModalOpen(true);
