@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 
 export class UnifiedGroqClient {
   private client: OpenAI | null = null;
-  private defaultTextModel: string = 'llama-3.3-70b-versatile';
+  private defaultTextModel: string = 'qwen/qwen3.6-27b';
   private defaultVisionModel: string = 'llama-3.2-11b-vision-preview';
   private static instance: UnifiedGroqClient;
 

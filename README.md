@@ -51,7 +51,7 @@ Finora is engineered on a scalable, secure, modular architecture separated into 
   * **Common Utilities**: Centralized logging, TTL prompt caching, rate limiting, and file handling.
 * **🗄️ DATA & AI LAYER**:
   * **Database**: PostgreSQL hosted on Supabase managed via Prisma ORM (`@prisma/adapter-pg` pooler).
-  * **AI Services**: Dual-provider generative AI engine with primary Google Gemini API and automatic failover to Groq (`llama-3.3-70b-versatile`).
+  * **AI Services**: Dual-provider generative AI engine with primary Google Gemini API and automatic failover to Groq (`qwen/qwen3.6-27b`).
   * **File Storage**: Receipt scan uploads and document attachments managed via Supabase Storage.
 * **🌐 EXTERNAL SERVICES**:
   * **Authentication**: Supabase Auth + JWT Bearer Security.
@@ -96,7 +96,7 @@ SUPABASE_ANON_KEY="your-supabase-anon-key"
 GEMINI_API_KEY="your-gemini-api-key"
 GEMINI_MODEL="gemini-3.6-flash"
 GROQ_API_KEY="your-groq-api-key"
-GROQ_MODEL="llama-3.3-70b-versatile"
+GROQ_MODEL="qwen/qwen3.6-27b"
 
 # Email Delivery Configuration (Resend API)
 RESEND_API_KEY="your-resend-api-key"
