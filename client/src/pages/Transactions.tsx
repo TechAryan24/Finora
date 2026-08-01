@@ -206,7 +206,7 @@ export default function Transactions() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {activeAccountId && (
             <Button
               variant="outline"

@@ -116,7 +116,7 @@ export default function Accounts() {
           <h2 className="text-3xl font-bold tracking-tight">Accounts</h2>
           <p className="text-muted-foreground mt-1 text-sm font-medium">Manage your connected bank accounts and credit cards.</p>
         </div>
-        <Button onClick={() => setIsAddAccountOpen(true)} className="gap-2 shadow-md hover:shadow-lg transition-all rounded-xl font-bold">
+        <Button onClick={() => setIsAddAccountOpen(true)} className="gap-2 shadow-md hover:shadow-lg transition-all rounded-xl font-bold w-full sm:w-auto">
           <Plus className="h-4 w-4" /> Add Account
         </Button>
       </motion.div>
@@ -162,7 +162,7 @@ export default function Accounts() {
 
       {/* Add Account Dialog */}
       <Dialog open={isAddAccountOpen} onOpenChange={setIsAddAccountOpen}>
-        <DialogContent className="sm:max-w-[425px] rounded-2xl">
+        <DialogContent className="w-[92vw] sm:max-w-[425px] rounded-2xl p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Add New Account</DialogTitle>
             <DialogDescription>

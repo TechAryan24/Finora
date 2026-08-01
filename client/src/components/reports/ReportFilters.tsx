@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -105,7 +104,7 @@ export default function ReportFiltersBar({ filters, accounts, onChange }: Report
   };
 
   return (
-    <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border/40 -mx-6 px-6 py-3 mb-2">
+    <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b border-border/40 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-3 mb-2">
       <div className="flex flex-wrap items-center gap-3">
         {/* Icon + label */}
         <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
@@ -134,9 +133,9 @@ export default function ReportFiltersBar({ filters, accounts, onChange }: Report
         </div>
 
         {/* Account selector */}
-        <div className="ml-auto">
+        <div className="ml-auto w-full sm:w-auto">
           <Select value={filters.accountId} onValueChange={handleAccount}>
-            <SelectTrigger className="h-8 rounded-xl text-xs font-bold min-w-[160px] border-border/60">
+            <SelectTrigger className="h-8 rounded-xl text-xs font-bold w-full sm:min-w-[160px] border-border/60">
               <SelectValue placeholder="All Accounts" />
             </SelectTrigger>
             <SelectContent>

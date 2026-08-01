@@ -11,7 +11,7 @@ export function PageContainer({ children, className, ...props }: PageContainerPr
   const location = useLocation()
   
   return (
-    <div className={cn("flex-1 space-y-4 p-4 md:p-8 pt-6 overflow-hidden", className)} {...props}>
+    <div className={cn("flex-1 space-y-4 p-3.5 sm:p-6 lg:p-8 pt-4 sm:pt-6 overflow-hidden", className)} {...props}>
       <PageTransition key={location.pathname} className="h-full">
         {children}
       </PageTransition>

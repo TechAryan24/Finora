@@ -16,9 +16,45 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/hooks/useAuth"
 
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import { useState } from "react"
+import { 
+  LayoutDashboard, 
+  Wallet, 
+  ArrowRightLeft, 
+  PieChart, 
+  FileText, 
+  Bot, 
+  Sparkles, 
+  Activity, 
+  TrendingUp 
+} from "lucide-react"
+
+const mobileNavItems = [
+  { title: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Accounts", href: "/accounts", icon: Wallet },
+  { title: "Transactions", href: "/transactions", icon: ArrowRightLeft },
+  { title: "Budgets", href: "/budgets", icon: PieChart },
+  { title: "Reports", href: "/reports", icon: FileText },
+]
+
+const mobileAiItems = [
+  { title: "AI Insights", href: "/ai-insights", icon: Sparkles },
+  { title: "Health Score", href: "/health-score", icon: Activity },
+  { title: "Spending Forecast", href: "/spending-forecast", icon: TrendingUp },
+  { title: "AI Copilot", href: "/financial-copilot", icon: Bot },
+]
+
 export function Navbar() {
   const { user, dbUser, logout, syncUserWithBackend } = useAuth()
   const navigate = useNavigate()
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
     const handleProfileUpdate = () => {
@@ -56,15 +92,73 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
       <div className="flex h-16 items-center px-4 md:px-6">
-        <Link to="/" className="mr-8 flex items-center space-x-2.5 group">
+        <Link to="/" className="mr-4 lg:mr-8 flex items-center space-x-2.5 group shrink-0">
           <img src="/finora-logo.png" alt="Finora Logo" className="w-9 h-9 object-contain group-hover:scale-105 transition-transform drop-shadow-md" />
-          <span className="hidden font-extrabold text-xl sm:inline-block tracking-tight text-foreground">Finora</span>
+          <span className="font-extrabold text-xl tracking-tight text-foreground">Finora</span>
         </Link>
 
-        <button className="inline-flex items-center justify-center rounded-md font-medium transition-colors hover:bg-muted h-9 w-9 md:hidden mr-2">
-          <Menu className="h-5 w-5" />
-          <span className="sr-only">Toggle Menu</span>
-        </button>
+        {/* Mobile Navigation Drawer Trigger */}
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetTrigger asChild>
+            <button className="inline-flex items-center justify-center rounded-md font-medium transition-colors hover:bg-muted h-9 w-9 lg:hidden mr-2">
+              <Menu className="h-5 w-5" />
+              <span className="sr-only">Toggle Menu</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72 p-0 flex flex-col bg-background border-r border-border/40">
+            <SheetHeader className="p-4 border-b border-border/40 flex flex-row items-center space-x-2.5">
+              <img src="/finora-logo.png" alt="Finora Logo" className="w-8 h-8 object-contain" />
+              <SheetTitle className="font-extrabold text-lg text-foreground">Finora Navigation</SheetTitle>
+            </SheetHeader>
+            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+              <div className="space-y-1">
+                <div className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                  Core App
+                </div>
+                {mobileNavItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-muted transition-colors"
+                  >
+                    <item.icon className="h-4 w-4 text-primary" />
+                    <span>{item.title}</span>
+                  </Link>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <div className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-primary/80 flex items-center gap-1.5">
+                  <Sparkles className="h-3 w-3 text-primary" />
+                  AI Intelligence
+                </div>
+                {mobileAiItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-muted transition-colors"
+                  >
+                    <item.icon className="h-4 w-4 text-primary" />
+                    <span>{item.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-border/40">
+              <Link
+                to="/settings"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-muted transition-colors"
+              >
+                <Settings className="h-4 w-4 text-muted-foreground" />
+                <span>Settings</span>
+              </Link>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">
           <div className="w-full flex-1 md:w-auto md:flex-none">

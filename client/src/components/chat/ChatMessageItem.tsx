@@ -55,8 +55,8 @@ export const ChatMessageItem: React.FC<ChatMessageItemProps> = ({ msg, isStreami
         </div>
       )}
 
-      <div className={`space-y-2 max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-        <div className={`p-4 rounded-2xl text-sm leading-relaxed ${
+      <div className={`space-y-2 max-w-[92%] sm:max-w-[85%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+        <div className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed ${
           msg.sender === 'user'
             ? 'bg-primary text-primary-foreground font-semibold rounded-tr-none shadow-sm'
             : 'bg-muted/40 border border-border/50 text-foreground font-medium rounded-tl-none shadow-sm'

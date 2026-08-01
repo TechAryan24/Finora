@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Search, Filter, X, Calendar, Sparkles, RefreshCw } from 'lucide-react';
+import { Search, Filter, X, Calendar, RefreshCw } from 'lucide-react';
 import type { Account } from '@/services/accountService';
 import type { TransactionFilterParams } from '@/services/transactionService';
 import { format as formatDate, subDays, startOfWeek, startOfMonth } from 'date-fns';
@@ -135,7 +135,7 @@ export default function TransactionFilterBar({
           value={filters.type || 'ALL'}
           onValueChange={(val) => onFilterChange({ ...filters, type: val === 'ALL' ? undefined : val, page: 1 })}
         >
-          <SelectTrigger className="w-[130px] rounded-xl font-semibold border-none bg-transparent h-10">
+          <SelectTrigger className="w-full sm:w-[130px] rounded-xl font-semibold border-none bg-muted/40 sm:bg-transparent h-10">
             <SelectValue placeholder="Type" />
           </SelectTrigger>
           <SelectContent>
@@ -151,7 +151,7 @@ export default function TransactionFilterBar({
           value={filters.accountId || 'ALL'}
           onValueChange={(val) => onFilterChange({ ...filters, accountId: val === 'ALL' ? undefined : val, page: 1 })}
         >
-          <SelectTrigger className="w-[160px] rounded-xl font-semibold border-none bg-transparent h-10">
+          <SelectTrigger className="w-full sm:w-[160px] rounded-xl font-semibold border-none bg-muted/40 sm:bg-transparent h-10">
             <SelectValue placeholder="Account" />
           </SelectTrigger>
           <SelectContent>
@@ -167,10 +167,10 @@ export default function TransactionFilterBar({
         <Button
           variant={showAdvanced ? 'secondary' : 'ghost'}
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="gap-2 font-semibold rounded-xl"
+          className="gap-2 font-semibold rounded-xl w-full sm:w-auto"
         >
           <Filter className="h-4 w-4" />
-          <span className="hidden sm:inline">Filters</span>
+          <span>Filters</span>
           {activeFiltersCount > 0 && (
             <Badge className="h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
               {activeFiltersCount}
