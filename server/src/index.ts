@@ -76,12 +76,15 @@ app.get("/health", (req: Request, res: Response) => {
   })
 })
 
+import { schedulerService } from "./services/reports/scheduler.service"
+
 // 7. Start HTTP Server listening on specified port
 app.listen(PORT, () => {
   console.log(`==================================================`)
   console.log(`🚀 Finora Express Server listening on http://localhost:${PORT}`)
   console.log(`🔗 Allowed CORS Origin: ${FRONTEND_URL}`)
   console.log(`==================================================`)
+  schedulerService.startScheduler()
 })
 
 export default app

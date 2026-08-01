@@ -40,6 +40,11 @@ model User {
   aiToolLogs      AiToolLog[]
   aiAnalytics     AiAnalytics[]
   notifications   Notification[]
+  reports         Report[]
+  scheduledReports ScheduledReport[]
+  reportPreference ReportPreference?
+  reportHistory    ReportHistory[]
+  emailLogs        EmailLog[]
 
   @@map("users") // Maps model name to lowercase "users" table in public schema
 }
@@ -394,4 +399,125 @@ model Notification {
   @@index([userId])
   @@map("notifications")
 }
+
+/// Report Format Enum
+enum ReportFormat {
+  PDF
+  EXCEL
+  CSV
+}
+
+/// Report Frequency Enum
+enum ReportFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  CUSTOM
+}
+
+/// Report Storage Model
+model Report {
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title        String
+  timeframe    ReportFrequency @default(MONTHLY)
+  format       ReportFormat  @default(PDF)
+  startDate    DateTime
+  endDate      DateTime
+  fileUrl      String?
+  status       String        @default("COMPLETED") // GENERATING, COMPLETED, FAILED
+  summaryData  Json?
+  
+  createdAt    DateTime      @default(now())
+
+  @@index([userId])
+  @@map("reports")
+}
+
+/// Automated Scheduled Report Configuration
+model ScheduledReport {
+  id                 String          @id @default(uuid())
+  userId             String
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  frequency          ReportFrequency @default(MONTHLY)
+  format             ReportFormat    @default(PDF)
+  deliveryDay        Int             @default(1) // Day of week (0-6) or Day of month (1-28)
+  deliveryTime       String          @default("09:00") // HH:mm
+  timeZone           String          @default("IST / UTC+05:30")
+  
+  includeCharts      Boolean         @default(true)
+  includeAiInsights  Boolean         @default(true)
+  isActive           Boolean         @default(true)
+  
+  lastRunAt          DateTime?
+  nextRunAt          DateTime?
+  
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([userId])
+  @@map("scheduled_reports")
+}
+
+/// User Custom Report Preferences (Toggles)
+model ReportPreference {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  includeAiSummary     Boolean  @default(true)
+  includeHealthScore   Boolean  @default(true)
+  includeIncome        Boolean  @default(true)
+  includeExpenses      Boolean  @default(true)
+  includeCashFlow      Boolean  @default(true)
+  includeBudget        Boolean  @default(true)
+  includeCategories    Boolean  @default(true)
+  includeForecast      Boolean  @default(true)
+  includeTransactions  Boolean  @default(true)
+  includeCharts        Boolean  @default(true)
+
+  updatedAt            DateTime @updatedAt
+
+  @@map("report_preferences")
+}
+
+/// Report Generation & Action History Log
+model ReportHistory {
+  id             String        @id @default(uuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  reportType     String        // e.g. "Monthly Executive Report"
+  format         ReportFormat  @default(PDF)
+  dateRange      String        // e.g. "Aug 1 - Aug 31, 2026"
+  status         String        @default("COMPLETED") // COMPLETED, SENT_EMAIL, FAILED
+  sentToEmail    String?
+  fileUrl        String?
+  
+  generatedAt    DateTime      @default(now())
+
+  @@index([userId])
+  @@map("report_history")
+}
+
+/// Email Delivery Audit Log
+model EmailLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  recipient   String
+  subject     String
+  status      String   @default("SENT") // SENT, FAILED
+  error       String?
+  sentAt      DateTime @default(now())
+
+  @@index([userId])
+  @@map("email_logs")
+}
+
 

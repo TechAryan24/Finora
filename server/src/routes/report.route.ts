@@ -17,4 +17,18 @@ router.get('/insights',              (req, res) => reportController.getInsights(
 router.get('/health-score',          (req, res) => reportController.getHealthScore(req, res));
 router.get('/home-feed',             (req, res) => reportController.getHomeFeed(req, res));
 
+// Executive Report System Routes
+router.post('/export',               (req, res) => reportController.exportReport(req, res));
+router.post('/send-email',           (req, res) => reportController.sendEmailReport(req, res));
+
+router.get('/preferences',           (req, res) => reportController.getPreferences(req, res));
+router.put('/preferences',           (req, res) => reportController.updatePreferences(req, res));
+
+router.get('/schedules',             (req, res) => reportController.getSchedules(req, res));
+router.post('/schedules',            (req, res) => reportController.createSchedule(req, res));
+router.delete('/schedules/:id',      (req, res) => reportController.deleteSchedule(req, res));
+
+router.get('/history',               (req, res) => reportController.getHistory(req, res));
+router.delete('/history/:id',        (req, res) => reportController.deleteHistoryItem(req, res));
+
 export default router;

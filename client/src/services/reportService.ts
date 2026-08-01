@@ -257,5 +257,63 @@ export const reportService = {
     const r = await apiClient.get('/reports/home-feed', { params: buildParams(f) });
     return r.data.data;
   },
+
+  // ── Executive Report System Client Endpoints ──────────────────────────────
+  exportReport: async (filters: ReportFilters, format: 'PDF' | 'EXCEL' | 'CSV', timeframe = 'MONTHLY'): Promise<Blob> => {
+    const r = await apiClient.post(
+      '/reports/export',
+      { format, timeframe },
+      {
+        params: buildParams(filters),
+        responseType: 'blob',
+      }
+    );
+    return r.data;
+  },
+
+  sendEmailReport: async (filters: ReportFilters, email?: string): Promise<{ success: boolean; message: string; previewUrl?: string }> => {
+    const r = await apiClient.post(
+      '/reports/send-email',
+      { email },
+      { params: buildParams(filters) }
+    );
+    return r.data;
+  },
+
+  getPreferences: async (): Promise<any> => {
+    const r = await apiClient.get('/reports/preferences');
+    return r.data.data;
+  },
+
+  updatePreferences: async (data: any): Promise<any> => {
+    const r = await apiClient.put('/reports/preferences', data);
+    return r.data.data;
+  },
+
+  getSchedules: async (): Promise<any[]> => {
+    const r = await apiClient.get('/reports/schedules');
+    return r.data.data;
+  },
+
+  createSchedule: async (data: any): Promise<any> => {
+    const r = await apiClient.post('/reports/schedules', data);
+    return r.data;
+  },
+
+  deleteSchedule: async (id: string): Promise<any> => {
+    const r = await apiClient.delete(`/reports/schedules/${id}`);
+    return r.data;
+  },
+
+  getHistory: async (): Promise<any[]> => {
+    const r = await apiClient.get('/reports/history');
+    return r.data.data;
+  },
+
+  deleteHistory: async (id: string): Promise<any> => {
+    const r = await apiClient.delete(`/reports/history/${id}`);
+    return r.data;
+  },
 };
+
 
