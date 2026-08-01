@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { prisma } from '../../prisma/client';
 import { ConversationManager } from '../chat/conversation.manager';
 import { IntentDetector } from '../planner/intentDetector';
 import { ToolPlanner } from '../planner/toolPlanner';
@@ -35,6 +36,16 @@ export class CopilotController {
     };
 
     try {
+      // Check user preference for AI Copilot
+      const userPref = await prisma.userPreference.findUnique({ where: { userId } });
+      if (userPref && userPref.enableCopilot === false) {
+        sendSSE('error', {
+          error: 'AI Copilot Disabled',
+          message: 'AI Copilot is currently disabled in your AI settings. Enable it in Settings to chat with your copilot.'
+        });
+        res.end();
+        return;
+      }
       // 1. Conversation Manager: Load or Create Session
       const conversation = await ConversationManager.getOrCreateConversation(userId, conversationId);
       const activeConvId = conversation.id;

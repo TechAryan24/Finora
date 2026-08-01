@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useAuth } from "@/context/AuthContext"
+import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -13,15 +14,12 @@ import {
   DialogFooter
 } from "@/components/ui/dialog"
 import { 
-  TrendingUp, 
   TrendingDown, 
   Sparkles, 
   AlertTriangle, 
-  Calendar, 
   ArrowRight, 
   CheckCircle2, 
   RotateCw,
-  Loader2,
   ShoppingBag,
   Utensils,
   Zap,
@@ -31,9 +29,10 @@ import {
   Lightbulb,
   ArrowUpRight,
   ShieldCheck,
-  CreditCard,
   Car,
-  ExternalLink
+  ExternalLink,
+  Bot,
+  Settings as SettingsIcon
 } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts"
 import { motion } from "framer-motion"
@@ -52,6 +51,7 @@ const item = {
 
 export default function SpendingForecast() {
   const navigate = useNavigate()
+  const { dbUser } = useAuth()
   const { format, currencyInfo } = useCurrency()
   const [data, setData] = useState<SpendingForecastData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -97,6 +97,18 @@ export default function SpendingForecast() {
 
   useEffect(() => {
     fetchForecast();
+
+    const handleDataChanged = () => {
+      fetchForecast(true);
+    };
+
+    window.addEventListener('financialDataChanged', handleDataChanged);
+    window.addEventListener('storage', handleDataChanged);
+
+    return () => {
+      window.removeEventListener('financialDataChanged', handleDataChanged);
+      window.removeEventListener('storage', handleDataChanged);
+    };
   }, []);
 
   const openRiskAction = (risk: ForecastRiskAlert) => {
@@ -186,6 +198,25 @@ export default function SpendingForecast() {
             Finora AI is generating your simplified financial outlook.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if ((data as any)?.disabled || dbUser?.preferences?.enableForecast === false) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[420px] space-y-5 text-center p-8 bg-muted/20 border border-border/40 rounded-3xl">
+        <div className="p-4 rounded-full bg-amber-500/10 text-amber-500">
+          <Bot className="h-10 w-10" />
+        </div>
+        <div className="space-y-2 max-w-md">
+          <h3 className="text-xl font-bold text-foreground">Spending Forecast Disabled</h3>
+          <p className="text-sm text-muted-foreground">
+            Machine-learning predictive cash flow and category forecasts are currently disabled in your AI settings.
+          </p>
+        </div>
+        <Button onClick={() => navigate('/settings')} className="rounded-xl font-bold gap-2 bg-primary text-primary-foreground">
+          <SettingsIcon className="h-4 w-4" /> Enable in Settings
+        </Button>
       </div>
     );
   }
@@ -319,9 +350,9 @@ export default function SpendingForecast() {
               <Sparkles className="h-3.5 w-3.5 mr-1" /> AI Financial Coach
             </Badge>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">AI Spending Forecast</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Spending Forecast</h1>
           <p className="text-muted-foreground text-sm font-medium">
-            Clear, plain-language insights to guide your spending next month.
+            See where your money is going next month and how much you can save.
           </p>
         </div>
 
@@ -592,71 +623,39 @@ export default function SpendingForecast() {
         {/* Section 6: What Needs Attention */}
         <motion.div variants={item} className="space-y-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">What Needs Attention</h2>
-          <div className="space-y-3">
-            {risks.length === 0 ? (
-              <Card className="border border-emerald-500/20 bg-emerald-500/10 rounded-2xl p-4 flex items-center gap-3">
-                <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0" />
-                <div>
-                  <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">All Clear!</p>
-                  <p className="text-xs text-emerald-700/80 dark:text-emerald-400">No unusual spending risks or budget overruns detected.</p>
+          {/* Dynamic Risks List */}
+          {risks.length === 0 ? (
+            <Card className="border border-emerald-500/20 bg-emerald-500/10 rounded-2xl p-4 flex items-center gap-3">
+              <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div>
+                <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">All Clear!</p>
+                <p className="text-xs text-emerald-700/80 dark:text-emerald-400">No unusual spending risks or budget overruns detected.</p>
+              </div>
+            </Card>
+          ) : (
+            risks.map((risk) => (
+              <Card key={risk.id} className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <h3 className="text-sm font-extrabold text-amber-900 dark:text-amber-300">{risk.title}</h3>
+                    </div>
+                    <p className="text-xs text-amber-900/80 dark:text-amber-400 font-medium">{risk.description}</p>
+                  </div>
+                </div>
+                <div className="pt-1 flex justify-end">
+                  <Button 
+                    size="sm" 
+                    onClick={() => openRiskAction(risk)}
+                    className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                  >
+                    Take Action
+                  </Button>
                 </div>
               </Card>
-            ) : (
-              risks.map((risk) => (
-                <Card key={risk.id} className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <h3 className="text-sm font-extrabold text-amber-900 dark:text-amber-300">{risk.title}</h3>
-                      </div>
-                      <p className="text-xs text-amber-900/80 dark:text-amber-400 font-medium">{risk.description}</p>
-                    </div>
-                  </div>
-                  <div className="pt-1 flex justify-end">
-                    <Button 
-                      size="sm" 
-                      onClick={() => openRiskAction(risk)}
-                      className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                    >
-                      Take Action
-                    </Button>
-                  </div>
-                </Card>
-              ))
-            )}
-
-            {/* Quick Attention Action Cards */}
-            <Card className="rounded-2xl border-border/60 bg-card p-4 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <p className="text-sm font-bold text-foreground">Shopping budget notice</p>
-                <p className="text-xs text-muted-foreground font-medium">Cap shopping by ₹1,200 to hit savings target.</p>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={openShoppingNotice}
-                className="rounded-xl text-xs font-bold border-primary/30 text-primary hover:bg-primary/10"
-              >
-                Reduce Shopping
-              </Button>
-            </Card>
-
-            <Card className="rounded-2xl border-border/60 bg-card p-4 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <p className="text-sm font-bold text-foreground">Upcoming utility bill</p>
-                <p className="text-xs text-muted-foreground font-medium">Electricity bill due in 5 days.</p>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={() => openBillAction('Electricity', 2100, 'In 5 Days')}
-                className="rounded-xl text-xs font-bold"
-              >
-                View Bill
-              </Button>
-            </Card>
-          </div>
+            ))
+          )}
         </motion.div>
 
         {/* Section 7: Upcoming Expenses Timeline */}
@@ -706,36 +705,42 @@ export default function SpendingForecast() {
       <motion.div variants={item} className="space-y-4">
         <h2 className="text-xl font-bold tracking-tight text-foreground">Smart Recommendations</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          {recommendations.map((rec) => (
-            <Card key={rec.id} className="rounded-2xl border-border/60 bg-card p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition-all">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Lightbulb className="h-5 w-5 text-amber-500 shrink-0" />
-                  <h3 className="text-sm font-extrabold text-foreground">{rec.title}</h3>
-                </div>
-                <p className="text-xs text-muted-foreground font-medium leading-relaxed">
-                  {rec.description}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  Est. Savings: {format(rec.estimatedSavings)}
-                </span>
-                <Button 
-                  size="sm" 
-                  onClick={() => {
-                    if (rec.actionKey === 'RESCHEDULE_BILLS') openRescheduleAction();
-                    else if (rec.actionKey === 'SET_AUTO_RESERVE') openAutoReserveAction(rec.estimatedSavings);
-                    else openShoppingNotice();
-                  }}
-                  className="rounded-xl text-xs font-bold gap-1"
-                >
-                  {rec.actionText} <ArrowRight className="h-3 w-3" />
-                </Button>
-              </div>
+          {recommendations.length === 0 ? (
+            <Card className="rounded-2xl border-border/60 bg-card p-6 text-center text-xs font-medium text-muted-foreground md:col-span-2 shadow-sm">
+              No active recommendations right now. Keep your transaction activity updated to unlock tailored recommendations!
             </Card>
-          ))}
+          ) : (
+            recommendations.map((rec) => (
+              <Card key={rec.id} className="rounded-2xl border-border/60 bg-card p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition-all">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Lightbulb className="h-5 w-5 text-amber-500 shrink-0" />
+                    <h3 className="text-sm font-extrabold text-foreground">{rec.title}</h3>
+                  </div>
+                  <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                    {rec.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-border/40">
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    Est. Savings: {format(rec.estimatedSavings)}
+                  </span>
+                  <Button 
+                    size="sm" 
+                    onClick={() => {
+                      if (rec.actionKey === 'RESCHEDULE_BILLS') openRescheduleAction();
+                      else if (rec.actionKey === 'SET_AUTO_RESERVE') openAutoReserveAction(rec.estimatedSavings);
+                      else openShoppingNotice();
+                    }}
+                    className="rounded-xl text-xs font-bold gap-1"
+                  >
+                    {rec.actionText} <ArrowRight className="h-3 w-3" />
+                  </Button>
+                </div>
+              </Card>
+            ))
+          )}
         </div>
       </motion.div>
     </motion.div>

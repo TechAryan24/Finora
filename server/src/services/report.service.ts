@@ -190,7 +190,7 @@ export class ReportService {
     type: 'INCOME' | 'EXPENSE'
   ) {
     const rows = await reportRepository.getCategoryBreakdown(userId, startDate, endDate, accountIds, type);
-    const mockTxns = rows.map((r, i) => ({
+    const mappedCategoryTxns = rows.map((r, i) => ({
       id: String(i),
       amount: r._sum.amount ?? 0,
       type,
@@ -198,7 +198,7 @@ export class ReportService {
       date: startDate,
     }));
 
-    const calculated = financialAnalyticsService.calculateCategoryBreakdown(mockTxns, type);
+    const calculated = financialAnalyticsService.calculateCategoryBreakdown(mappedCategoryTxns, type);
 
     return calculated.map((c, i) => ({
       category: c.category,

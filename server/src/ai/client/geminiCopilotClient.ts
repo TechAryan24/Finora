@@ -1,20 +1,20 @@
-import { unifiedGeminiClient } from './geminiClient';
+import { unifiedAIClient } from './unifiedAIClient';
 
 export class GeminiCopilotClient {
   /**
-   * Stream response text chunk by chunk.
+   * Stream response text chunk by chunk with automatic Groq fallback.
    */
   static async generateStream(
     prompt: string,
     onChunk: (chunkText: string) => void
   ): Promise<string> {
-    return unifiedGeminiClient.generateStream(prompt, onChunk, 'CopilotChatStream');
+    return unifiedAIClient.generateStream(prompt, onChunk, 'CopilotChatStream');
   }
 
   /**
-   * Non-streaming text generation fallback.
+   * Non-streaming text generation fallback with automatic Groq fallback.
    */
   static async generateText(prompt: string): Promise<string> {
-    return unifiedGeminiClient.generateText(prompt, 'CopilotTextGen');
+    return unifiedAIClient.generateText(prompt, 'CopilotTextGen');
   }
 }

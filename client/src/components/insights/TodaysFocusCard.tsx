@@ -13,6 +13,8 @@ interface TodaysFocusCardProps {
 export function TodaysFocusCard({ focus, onActionClick }: TodaysFocusCardProps) {
   const { format } = useCurrency();
 
+  if (!focus) return null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -31,7 +33,7 @@ export function TodaysFocusCard({ focus, onActionClick }: TodaysFocusCardProps) 
               <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
                 📌 Today's Focus
               </span>
-              {focus.category && (
+              {focus?.category && (
                 <Badge variant="secondary" className="text-[10px] font-bold rounded-md px-2 py-0.5">
                   {focus.category}
                 </Badge>
@@ -39,10 +41,10 @@ export function TodaysFocusCard({ focus, onActionClick }: TodaysFocusCardProps) 
             </div>
 
             <h3 className="text-lg font-extrabold text-foreground tracking-tight">
-              {focus.title}
+              {focus?.title || 'Daily Financial Focus'}
             </h3>
             <p className="text-xs font-medium text-muted-foreground leading-relaxed max-w-xl">
-              {focus.description}
+              {focus?.description || 'Track your daily transactions to stay within budget.'}
             </p>
           </div>
         </div>

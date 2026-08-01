@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { prisma } from '../prisma/client';
 import { reportService } from '../services/report.service';
 
 // ─── Shared helpers ────────────────────────────────────────────────────────────
@@ -180,6 +181,16 @@ export class ReportController {
     try {
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+      const userPref = await prisma.userPreference.findUnique({ where: { userId } });
+      if (userPref && userPref.enableHealthScore === false) {
+        return res.json({
+          success: true,
+          disabled: true,
+          message: 'Financial Health Score is disabled in your AI preferences. Enable it in Settings to view calculations.',
+          data: { disabled: true, score: null, grade: 'N/A', rating: 'Disabled in Settings' }
+        });
+      }
 
       const { startDate, endDate } = buildDateRange(req);
       const accountIds = await resolveAccountIds(req, userId);

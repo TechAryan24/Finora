@@ -24,6 +24,7 @@ import {
 } from "recharts"
 import { motion } from "framer-motion"
 import { useCurrency } from "@/context/CurrencyContext"
+import { useAuth } from "@/context/AuthContext"
 import { accountService, type Account } from "@/services/accountService"
 import { transactionService, type Transaction } from "@/services/transactionService"
 import { reportService } from "@/services/reportService"
@@ -44,6 +45,7 @@ const item = {
 
 export default function Dashboard() {
   const { format, currencyInfo } = useCurrency()
+  const { dbUser } = useAuth()
 
   const [accounts, setAccounts] = useState<Account[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -193,27 +195,27 @@ export default function Dashboard() {
 
     const insights: Array<{ title: string; severity: string; badgeStyle: string; description: string }> = []
 
-    // 1. Savings Rate & Cashflow Insight
+    // 1. Net Cashflow / Savings Rate
     const netCashflow = totalIncome - totalExpenses
     if (totalIncome > 0) {
       const savingsRate = Math.max(0, Math.round(((totalIncome - totalExpenses) / totalIncome) * 100))
       const isPositive = netCashflow >= 0
       insights.push({
-        title: isPositive ? "Cashflow Net Balance" : "Negative Cashflow Alert",
+        title: isPositive ? "Monthly Savings" : "Higher Expenses Alert",
         severity: isPositive ? "High" : "Critical",
         badgeStyle: isPositive 
           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
           : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
         description: isPositive
-          ? `Your current net cashflow is ${format(netCashflow)} (${savingsRate}% savings rate) calculated across ${transactions.length} active database records.`
-          : `Expenses exceed income by ${format(Math.abs(netCashflow))}. Consider reviewing non-essential spending.`
+          ? `You have saved ${format(netCashflow)} (${savingsRate}% savings rate) this month.`
+          : `Expenses exceed income by ${format(Math.abs(netCashflow))}. Try reviewing non-essential purchases.`
       })
     } else if (totalExpenses > 0) {
       insights.push({
-        title: "Cashflow Net Balance",
+        title: "Monthly Expenses",
         severity: "Medium",
         badgeStyle: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-        description: `Total expenses stand at ${format(totalExpenses)} across ${transactions.length} active database records.`
+        description: `Total expenses stand at ${format(totalExpenses)} based on your recent activity.`
       })
     }
 
@@ -222,12 +224,12 @@ export default function Dashboard() {
       const topCat = categoryData[0]
       const catShare = totalExpenses > 0 ? Math.round((topCat.amount / totalExpenses) * 100) : 0
       insights.push({
-        title: "Largest Category Expense",
+        title: "Top Category Spend",
         severity: catShare > 35 ? "High" : "Medium",
         badgeStyle: catShare > 35
           ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
           : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
-        description: `Top category expense is ${topCat.category} at ${format(topCat.amount)}${catShare > 0 ? ` (${catShare}% of total spending)` : ''}.`
+        description: `Your highest spend category is ${topCat.category} at ${format(topCat.amount)}${catShare > 0 ? ` (${catShare}% of spending)` : ''}.`
       })
     }
 
@@ -237,20 +239,29 @@ export default function Dashboard() {
       const largest = [...expenseTxns].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))[0]
       const merchantName = largest.merchant || largest.description || largest.category || 'Transaction'
       insights.push({
-        title: `Largest Payment: ${merchantName}`,
+        title: `Highest Purchase: ${merchantName}`,
         severity: "Info",
         badgeStyle: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
-        description: `Single largest transaction recorded is ${format(Math.abs(largest.amount))} on ${largest.date ? formatDate(new Date(largest.date), 'MMM d, yyyy') : 'N/A'}.`
+        description: `Highest purchase is ${format(Math.abs(largest.amount))} on ${largest.date ? formatDate(new Date(largest.date), 'MMM d, yyyy') : 'N/A'}.`
       })
     }
 
     // 4. Financial Health Score
-    insights.push({
-      title: "Financial Health Score",
-      severity: "Optimal",
-      badgeStyle: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
-      description: `Finora AI calculated a Health Score of ${aiHealthScore}/100 based on your income-to-expense savings ratio.`
-    })
+    if (dbUser?.preferences?.enableHealthScore !== false) {
+      insights.push({
+        title: "Financial Health Score",
+        severity: "Optimal",
+        badgeStyle: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
+        description: `Your health score is ${aiHealthScore}/100 based on your savings.`
+      })
+    } else {
+      insights.push({
+        title: "Financial Health Score (Disabled)",
+        severity: "Info",
+        badgeStyle: "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-400",
+        description: `Financial Health Score is turned off in Settings.`
+      })
+    }
 
     return insights
   }, [transactions, totalIncome, totalExpenses, categoryData, aiHealthScore, format])

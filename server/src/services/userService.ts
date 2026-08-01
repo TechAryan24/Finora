@@ -71,10 +71,9 @@ export const userService = {
       },
     });
 
-    // Auto-provision initial accounts for any user with 0 accounts
-    const accountCount = await prisma.account.count({ where: { userId: user.id } });
-    if (accountCount === 0) {
-      console.log(`Auto-provisioning initial financial accounts & transactions for user ${user.email} (${user.id})...`);
+    // Auto-provision initial accounts ONLY for brand-new users on initial registration
+    if (!existingUser) {
+      console.log(`Auto-provisioning initial financial accounts & transactions for new user ${user.email} (${user.id})...`);
       const hdfc = await prisma.account.create({
         data: {
           userId: user.id,

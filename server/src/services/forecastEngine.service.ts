@@ -206,8 +206,8 @@ export class ForecastEngineService {
     const categoryForecasts: CategoryForecastItem[] = [];
     let totalPredictedExpenses = 0;
 
-    const defaultCategories = ['Food & Dining', 'Groceries', 'Transportation', 'Bills & Utilities', 'Shopping', 'Entertainment', 'Health & Medical'];
-    const activeCategories = Array.from(new Set([...Array.from(catTxMap.keys()), ...defaultCategories]));
+    // Only forecast categories that actually exist in the user's database transactions
+    const activeCategories = Array.from(catTxMap.keys());
 
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000);
 
@@ -228,13 +228,8 @@ export class ForecastEngineService {
 
       const recentVal = recent30Days > 0 ? recent30Days : historicalAvg;
 
-      // V2 EWMA Formula (60% 30-day velocity + 40% clean historical average)
-      let forecastAmount = Math.round((0.6 * recentVal + 0.4 * historicalAvg) * 100) / 100;
-
-      // Cold-start user fallbacks
-      if (forecastAmount === 0) {
-        forecastAmount = cat === 'Groceries' ? 3500 : cat === 'Food & Dining' ? 2500 : cat === 'Bills & Utilities' ? 3000 : 1500;
-      }
+      // Real-time EWMA Formula (60% 30-day velocity + 40% clean historical average)
+      const forecastAmount = Math.round((0.6 * recentVal + 0.4 * historicalAvg) * 100) / 100;
 
       const diff = forecastAmount - historicalAvg;
       const changePct = historicalAvg > 0 ? Math.round((diff / historicalAvg) * 100) : 0;
@@ -243,9 +238,9 @@ export class ForecastEngineService {
       const catConfidence = Math.min(96, Math.max(55, 65 + cleanAmounts.length * 4 - outliers.length * 5));
       const catConfLevel: 'High' | 'Medium' | 'Low' = catConfidence >= 80 ? 'High' : catConfidence >= 65 ? 'Medium' : 'Low';
 
-      let reason = `Based on ${cleanAmounts.length} clean transactions.`;
+      let reason = `Based on ${cleanAmounts.length} database transactions.`;
       if (outliers.length > 0) reason += ` Filtered ${outliers.length} anomalous spike(s).`;
-      else if (trendDir === 'UP') reason = `Recent 30-day clean velocity shows +${changePct}% growth.`;
+      else if (trendDir === 'UP') reason = `Recent 30-day velocity shows +${changePct}% growth.`;
       else if (trendDir === 'DOWN') reason = `Recent spending is ${Math.abs(changePct)}% below baseline.`;
 
       totalPredictedExpenses += forecastAmount;
@@ -268,56 +263,55 @@ export class ForecastEngineService {
 
     totalPredictedExpenses = Math.round(totalPredictedExpenses * 100) / 100;
 
-    // 4. Adaptive Income Forecasting
+    // 4. Adaptive Income Forecasting based on real database records
     const incomeAmounts = validIncome.map(t => t.amount);
     const { cleanAmounts: cleanIncome } = this.detectOutliers(incomeAmounts);
     const totalHistoricalIncome = cleanIncome.reduce((s, t) => s + t, 0);
-    let predictedIncome = Math.round((totalHistoricalIncome / historicalMonthsCount) * 100) / 100;
-    if (predictedIncome === 0) predictedIncome = 35000;
+    const predictedIncome = Math.round((totalHistoricalIncome / historicalMonthsCount) * 100) / 100;
 
     const predictedSavings = Math.max(0, Math.round((predictedIncome - totalPredictedExpenses) * 100) / 100);
 
-    // 5. Recurring Payments & Major Outflows Engine
+    // 5. Real-Time Recurring Payments & Major Outflows Engine
     const majorOutflows: MajorCashOutflow[] = [];
-    const recurringMerchants = merchantProfiles.filter(m => m.isRecurring || m.visitCount >= 2);
 
-    if (recurringMerchants.length > 0) {
-      recurringMerchants.forEach((m, idx) => {
-        const nextDate = new Date(now.getTime() + (idx + 1) * 5 * 86400000);
-        majorOutflows.push({
-          id: `outflow_${m.id}`,
-          title: `Expected Payment — ${m.normalizedName}`,
-          amount: m.category === 'Bills & Utilities' ? 4500 : 2500,
-          expectedDate: nextDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          category: m.category || 'Bills & Utilities',
-          probability: 90,
-          priority: m.category === 'Bills & Utilities' ? 'HIGH' : 'MEDIUM',
-          riskNote: 'Scheduled recurring billing cycle',
-        });
-      });
-    } else {
-      const topExpense = validExpenses.reduce((max, t) => t.amount > (max?.amount || 0) ? t : max, validExpenses[0]);
-      if (topExpense) {
-        const nextDate = new Date(now.getTime() + 7 * 86400000);
-        majorOutflows.push({
-          id: `outflow_top_exp`,
-          title: `Projected Renewal — ${topExpense.merchant || topExpense.category}`,
-          amount: topExpense.amount,
-          expectedDate: nextDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          category: topExpense.category,
-          probability: 85,
-          priority: 'HIGH',
-          riskNote: 'High magnitude transaction pattern detected',
-        });
+    // Filter merchants that are genuinely recurring bills, utilities, rent, or subscriptions
+    const recurringMerchants = merchantProfiles.filter(m => {
+      const cat = (m.category || '').toLowerCase();
+      const isBillCategory = cat.includes('bill') || cat.includes('utility') || cat.includes('housing') || cat.includes('rent') || cat.includes('subscription');
+      return m.isRecurring || isBillCategory;
+    });
+
+    recurringMerchants.forEach((m) => {
+      // Find latest completed expense transaction for this merchant
+      const merchantTxns = validExpenses
+        .filter(t => t.merchant && t.merchant.toLowerCase() === m.normalizedName.toLowerCase())
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      if (merchantTxns.length > 0) {
+        const lastTx = merchantTxns[0];
+        const lastDate = new Date(lastTx.date);
+        // Calculate next recurring billing date (1 month / 30 days after last transaction)
+        const nextBillingDate = new Date(lastDate.getTime() + 30 * 86400000);
+
+        // Only include if expected next date is in the future
+        if (nextBillingDate >= now) {
+          majorOutflows.push({
+            id: `outflow_${m.id}`,
+            title: `Expected Payment — ${m.normalizedName}`,
+            amount: lastTx.amount,
+            expectedDate: nextBillingDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            category: m.category || lastTx.category || 'Bills & Utilities',
+            probability: 90,
+            priority: 'HIGH',
+            riskNote: 'Scheduled recurring billing cycle derived from real transaction history',
+          });
+        }
       }
-    }
+    });
 
-    // 6. Dynamic Emergency Reserve Engine (Phase 5)
+    // 6. Available Money Calculation Engine (Total Balance - Scheduled Upcoming Bills)
     const expectedUpcomingBills = majorOutflows.reduce((s, o) => s + o.amount, 0);
-    const averageFixedObligations = expectedUpcomingBills > 0 ? expectedUpcomingBills : 12000;
-    const dynamicEmergencyReserve = Math.round(Math.min(totalBalance * 0.25, 1.25 * averageFixedObligations) * 100) / 100;
-
-    const safeDiscretionarySpending = Math.max(0, Math.round((totalBalance - expectedUpcomingBills - dynamicEmergencyReserve) * 100) / 100);
+    const safeDiscretionarySpending = Math.max(0, Math.round((totalBalance - expectedUpcomingBills) * 100) / 100);
 
     // 7. Statistical Confidence Score Model (Phase 2)
     // Compute simulated past accuracy
@@ -396,16 +390,18 @@ export class ForecastEngineService {
       });
     }
 
-    recommendations.push({
-      id: 'rec_2',
-      title: 'Lock Dynamic Emergency Capital Reserve',
-      description: `Auto-transfer ₹${Math.round(predictedSavings * 0.40).toLocaleString()} into high-yield emergency reserve to protect against seasonal variance.`,
-      actionText: 'Set Auto-Reserve',
-      actionKey: 'SET_AUTO_RESERVE',
-      estimatedSavings: Math.round(predictedSavings * 0.40),
-      priority: 'HIGH',
-      confidence: 92,
-    });
+    if (predictedSavings > 0) {
+      recommendations.push({
+        id: 'rec_2',
+        title: 'Lock Dynamic Emergency Capital Reserve',
+        description: `Auto-transfer ₹${Math.round(predictedSavings * 0.40).toLocaleString()} into high-yield emergency reserve to protect against seasonal variance.`,
+        actionText: 'Set Auto-Reserve',
+        actionKey: 'SET_AUTO_RESERVE',
+        estimatedSavings: Math.round(predictedSavings * 0.40),
+        priority: 'HIGH',
+        confidence: 92,
+      });
+    }
 
     // 10. Financial Health Impact Simulation
     const healthImpactDelta = predictedSavings > 10000 ? +4 : predictedSavings > 5000 ? +2 : -3;
@@ -429,15 +425,20 @@ export class ForecastEngineService {
       });
     });
 
-    if (chartData.length < 2) {
-      chartData.unshift(
-        { period: 'May', actual: 11200, forecast: null, upperBound: null, lowerBound: null, isProjected: false },
-        { period: 'Jun', actual: 11800, forecast: null, upperBound: null, lowerBound: null, isProjected: false }
-      );
+    if (chartData.length === 0) {
+      const currentMonthLabel = now.toLocaleString('default', { month: 'short' });
+      chartData.push({
+        period: currentMonthLabel,
+        actual: totalPredictedExpenses,
+        forecast: totalPredictedExpenses,
+        upperBound: totalPredictedExpenses,
+        lowerBound: totalPredictedExpenses,
+        isProjected: false,
+      });
+    } else {
+      const lastActual = chartData[chartData.length - 1].actual || totalPredictedExpenses;
+      chartData[chartData.length - 1].forecast = lastActual;
     }
-
-    const lastActual = chartData[chartData.length - 1].actual || totalPredictedExpenses;
-    chartData[chartData.length - 1].forecast = lastActual;
 
     for (let i = 1; i <= 3; i++) {
       const futureDate = new Date(now.getFullYear(), now.getMonth() + i, 1);
@@ -533,11 +534,10 @@ export class ForecastEngineService {
           status: "MATCHED"
         },
         safeDiscretionarySpending: {
-          formula: "max(0, totalBalance - expectedUpcomingBills - dynamicEmergencyReserve)",
+          formula: "max(0, totalBalance - expectedUpcomingBills)",
           inputs: {
             totalBalance,
-            expectedUpcomingBills: rawData.majorOutflows.reduce((s, o) => s + o.amount, 0),
-            dynamicEmergencyReserve: Math.round(Math.min(totalBalance * 0.25, 1.25 * (rawData.majorOutflows.reduce((s, o) => s + o.amount, 0) || 12000)) * 100) / 100
+            expectedUpcomingBills: rawData.majorOutflows.reduce((s, o) => s + o.amount, 0)
           },
           finalValue: rawData.overview.safeDiscretionarySpending,
           status: "MATCHED"

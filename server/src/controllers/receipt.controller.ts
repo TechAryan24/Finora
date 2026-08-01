@@ -17,12 +17,15 @@ export class ReceiptController {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
       }
 
-      // Guard: check Gemini API key before doing any work
-      const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-      if (!apiKey || apiKey.trim() === '' || apiKey === 'your_gemini_api_key_here') {
+      // Guard: check AI API key before doing work
+      const hasAIKey = !!(
+        (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here') ||
+        (process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'your_groq_api_key_here')
+      );
+      if (!hasAIKey) {
         return res.status(503).json({
           success: false,
-          message: 'Gemini OCR service is not configured. Set GEMINI_API_KEY in server/.env and restart the server.',
+          message: 'AI Vision OCR service is not configured. Set GEMINI_API_KEY or GROQ_API_KEY in server/.env.',
         });
       }
 

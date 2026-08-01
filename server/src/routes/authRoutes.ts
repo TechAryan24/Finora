@@ -11,5 +11,6 @@ router.post("/login", authController.login)
 // Protected authentication routes
 router.get("/me", authenticateJWT, authController.getCurrentUser)
 router.post("/logout", authenticateJWT, authController.logout)
+router.post("/change-password", authenticateJWT, authController.changePassword)
 
 export default router

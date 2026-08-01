@@ -5,6 +5,20 @@ import { supabase } from "@/lib/supabase"
 import { authService, type LoginCredentials, type RegisterCredentials } from "@/services/authService"
 import { apiClient } from "@/services/apiClient"
 
+interface UserPreferences {
+  theme?: string
+  accentColor?: string
+  enableCopilot?: boolean
+  enableVoiceLogging?: boolean
+  enableForecast?: boolean
+  enableHealthScore?: boolean
+  aiResponseStyle?: string
+  budgetAlerts?: boolean
+  weeklySummary?: boolean
+  largeExpenseAlerts?: boolean
+  monthlyAIReport?: boolean
+}
+
 interface DbUser {
   id: string
   email: string
@@ -14,6 +28,7 @@ interface DbUser {
   timeZone?: string
   role: "USER" | "ADMIN"
   isEmailVerified: boolean
+  preferences?: UserPreferences
 }
 
 interface AuthContextType {
@@ -51,11 +66,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Sync user profile with Express Backend & Prisma PostgreSQL database
   const syncUserWithBackend = async () => {
     try {
-      const res = await apiClient.get("/auth/me")
+      const res = await apiClient.get("/user/profile")
       if (res.data?.user) {
         setDbUser(res.data.user)
         if (res.data.user.currency) {
           updateCurrencySymbol(res.data.user.currency)
+        }
+        if (res.data.user.preferences?.accentColor) {
+          const accent = res.data.user.preferences.accentColor
+          document.documentElement.setAttribute("data-accent", accent)
+          localStorage.setItem("finora_accent_color", accent)
         }
       }
       return res.data?.user
@@ -65,6 +85,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   useEffect(() => {
+    // Apply saved accent color on initial mount
+    const savedAccent = localStorage.getItem("finora_accent_color") || "purple"
+    document.documentElement.setAttribute("data-accent", savedAccent)
+
     // 1. Fetch initial session on application load
     async function initializeAuth() {
       try {

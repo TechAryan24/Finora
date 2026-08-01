@@ -113,6 +113,14 @@ export const settingsService = {
   },
 
   /**
+   * Update User Password
+   */
+  async updatePassword(newPassword: string) {
+    const response = await apiClient.post("/auth/change-password", { newPassword })
+    return response.data
+  },
+
+  /**
    * Permanently Delete User Account
    */
   async deleteAccount() {

@@ -15,10 +15,8 @@ import {
   ArrowDownRight,
   ShieldAlert,
   ArrowRight,
-  Mic,
   PieChart as PieIcon,
   Clock,
-  CheckCircle2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,7 +35,6 @@ import { TakeActionModal } from '@/components/insights/TakeActionModal';
 import type { InsightItem } from '@/components/insights/TakeActionModal';
 import AddTransactionModal from '@/components/transactions/AddTransactionModal';
 
-import { MOCK_HOME_FEED_DATA } from '@/services/mockInsightsData';
 import { reportService, getDefaultFilters } from '@/services/reportService';
 import type {
   ReportSummary,
@@ -49,6 +46,38 @@ import type {
 import type { FinancialHomeFeedData } from '@/types/insightsTypes';
 import { accountService, type Account } from '@/services/accountService';
 import { useCurrency } from '@/context/CurrencyContext';
+
+const INITIAL_HOME_FEED: FinancialHomeFeedData = {
+  hero: {
+    greeting: 'Welcome back',
+    userFirstName: 'Friend',
+    status: 'GOOD',
+    statusHeadline: 'Your finances look healthy!',
+    statusSubtext: 'Your current spending is well within budget limits.'
+  },
+  todayFocus: {
+    id: 'focus-1',
+    title: 'Daily Financial Snapshot',
+    description: 'Track your daily expenses to keep your monthly budget balanced.',
+    actionType: 'SET_BUDGET',
+    actionText: 'View Transactions',
+    category: 'General'
+  },
+  feed: [],
+  savingsGoal: {
+    goalName: 'Emergency Savings',
+    targetAmount: 50000,
+    currentAmount: 32000,
+    percentage: 64,
+    remainingAmount: 18000,
+    targetMonth: 'Dec 2026'
+  },
+  coach: {
+    insightText: 'Tracking your daily transactions helps optimize your monthly budget.',
+    biggestOpportunity: 'Review recurring subscriptions',
+    suggestedPrompts: ['How much can I save this month?', 'Show my spending breakdown']
+  }
+};
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -65,7 +94,7 @@ export default function AIInsights() {
   const { format, currencyInfo } = useCurrency();
 
   // State
-  const [data, setData] = useState<FinancialHomeFeedData>(MOCK_HOME_FEED_DATA);
+  const [data, setData] = useState<FinancialHomeFeedData>(INITIAL_HOME_FEED);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
   const [categories, setCategories] = useState<CategoryBreakdownItem[]>([]);
   const [cashFlowTrend, setCashFlowTrend] = useState<CashFlowPoint[]>([]);
@@ -142,10 +171,11 @@ export default function AIInsights() {
   const handleViewHealthScore = () => navigate('/health-score');
 
   const handleFocusAction = () => {
+    if (!data?.todayFocus) return;
     setActiveInsight({
       id: 1,
-      title: data.todayFocus.title,
-      description: data.todayFocus.description,
+      title: data.todayFocus.title || 'Focus Action',
+      description: data.todayFocus.description || '',
       type: 'warning',
       resolved: false,
     });
@@ -449,12 +479,12 @@ export default function AIInsights() {
           </Card>
         </div>
 
-        {/* Daily Spending Velocity Chart */}
+        {/* Daily Spending Chart */}
         <Card className="shadow-sm border-border/60 rounded-2xl bg-card">
           <CardHeader>
-            <CardTitle className="text-lg">Daily Spending Velocity & Peak Trajectory</CardTitle>
+            <CardTitle className="text-lg font-bold">Daily Spending & Peak Days</CardTitle>
             <CardDescription>
-              Outlay distribution across days highlighting high spending days.
+              See how much you spend each day of the week.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -476,10 +506,12 @@ export default function AIInsights() {
                     tickFormatter={(val) => `${currencyInfo.symbol}${val}`}
                   />
                   <Tooltip
+                    cursor={{ fill: 'hsl(var(--primary) / 0.12)', radius: 8 }}
                     contentStyle={{
                       backgroundColor: 'hsl(var(--card))',
                       borderColor: 'hsl(var(--border))',
                       borderRadius: '12px',
+                      boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
                     }}
                     formatter={(val: any) => [format(Number(val)), 'Daily Spend']}
                   />
@@ -487,7 +519,7 @@ export default function AIInsights() {
                     {chartData.map((entry, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={entry.isPeak ? '#a855f7' : 'hsl(var(--primary))'}
+                        fill={entry.isPeak ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.65)'}
                       />
                     ))}
                   </Bar>
@@ -502,7 +534,7 @@ export default function AIInsights() {
           {/* Category Breakdown Progress */}
           <div className="space-y-4">
             <h4 className="text-lg font-bold text-foreground flex items-center gap-2">
-              <PieIcon className="h-4 w-4 text-primary" /> Category Expense Distribution
+              <PieIcon className="h-4 w-4 text-primary" /> Where Your Money Goes
             </h4>
             <div className="space-y-3">
               {categories.length > 0 ? (

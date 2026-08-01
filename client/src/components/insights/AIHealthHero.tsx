@@ -9,6 +9,8 @@ interface AIHealthHeroProps {
 }
 
 export function AIHealthHero({ hero, onViewHealthScore }: AIHealthHeroProps) {
+  if (!hero) return null;
+
   const getStatusBadge = () => {
     switch (hero.status) {
       case 'GOOD':

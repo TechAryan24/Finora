@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { useTheme } from "next-themes"
 import {
   User,
   Palette,
@@ -115,9 +116,10 @@ function compressImageFile(file: File): Promise<string> {
 export default function Settings() {
   const { user, dbUser, logout, updateCurrencySymbol, syncUserWithBackend } = useAuth()
   const { preferredCurrency, supportedCurrencies, setCurrency: setGlobalCurrency } = useCurrency()
+  const { setTheme: setNextTheme } = useTheme()
 
   // State Management
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -146,7 +148,6 @@ export default function Settings() {
   const [monthlyAIReport, setMonthlyAIReport] = useState(false)
 
   // Section 5: Security State & Modals
-  const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [updatingPassword, setUpdatingPassword] = useState(false)
@@ -184,8 +185,14 @@ export default function Settings() {
           }
 
           if (u.preferences) {
-            setTheme((u.preferences.theme as any) || "system")
-            setAccentColor((u.preferences.accentColor as any) || "purple")
+            const loadedTheme = (u.preferences.theme as any) || "system"
+            const loadedAccent = (u.preferences.accentColor as any) || "purple"
+
+            setTheme(loadedTheme)
+            setNextTheme(loadedTheme)
+            setAccentColor(loadedAccent)
+            document.documentElement.setAttribute("data-accent", loadedAccent)
+            localStorage.setItem("finora_accent_color", loadedAccent)
 
             setEnableCopilot(u.preferences.enableCopilot ?? true)
             setEnableForecast(u.preferences.enableForecast ?? true)
@@ -279,8 +286,10 @@ export default function Settings() {
   // Save Theme
   const handleThemeChange = async (newTheme: "light" | "dark" | "system") => {
     setTheme(newTheme)
+    setNextTheme(newTheme)
     try {
       await settingsService.updateTheme({ theme: newTheme, accentColor })
+      await syncUserWithBackend()
       showToast(`Theme changed to ${newTheme}`)
     } catch (err: any) {
       console.error(err)
@@ -290,8 +299,11 @@ export default function Settings() {
   // Save Accent Color
   const handleAccentChange = async (newAccent: "purple" | "blue" | "emerald") => {
     setAccentColor(newAccent)
+    document.documentElement.setAttribute("data-accent", newAccent)
+    localStorage.setItem("finora_accent_color", newAccent)
     try {
       await settingsService.updateTheme({ theme, accentColor: newAccent })
+      await syncUserWithBackend()
       showToast(`Accent color set to ${newAccent}`)
     } catch (err: any) {
       console.error(err)
@@ -309,6 +321,9 @@ export default function Settings() {
     }
     try {
       await settingsService.updateAiPreferences(updated)
+      await syncUserWithBackend()
+      window.dispatchEvent(new CustomEvent("aiPreferencesChanged"))
+      window.dispatchEvent(new CustomEvent("financialDataChanged"))
       showToast("AI preferences saved")
     } catch (err: any) {
       console.error(err)
@@ -326,6 +341,7 @@ export default function Settings() {
     }
     try {
       await settingsService.updateNotifications(updated)
+      await syncUserWithBackend()
       showToast("Notification preferences updated")
     } catch (err: any) {
       console.error(err)
@@ -336,27 +352,35 @@ export default function Settings() {
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newPassword || newPassword.length < 6) {
-      setErrorMessage("New password must be at least 6 characters.")
+      setErrorMessage("New password must be at least 6 characters long.")
       return
     }
     if (newPassword !== confirmPassword) {
-      setErrorMessage("Passwords do not match.")
+      setErrorMessage("Passwords do not match. Please ensure both fields are identical.")
       return
     }
 
     try {
       setUpdatingPassword(true)
       setErrorMessage(null)
-      const { error } = await supabase.auth.updateUser({ password: newPassword })
-      if (error) throw error
 
-      setCurrentPassword("")
+      // 1. Update password via backend API endpoint (Supabase Admin)
+      await settingsService.updatePassword(newPassword)
+
+      // 2. Sync client Supabase auth session if active
+      try {
+        await supabase.auth.updateUser({ password: newPassword })
+      } catch (sbErr) {
+        console.warn("Client Supabase metadata password sync warning:", sbErr)
+      }
+
       setNewPassword("")
       setConfirmPassword("")
       showToast("Password updated successfully!")
     } catch (err: any) {
       console.error("Password update error:", err)
-      setErrorMessage(err.message || "Failed to update password.")
+      const msg = err.response?.data?.error || err.message || "Failed to update password. Please try again."
+      setErrorMessage(msg)
     } finally {
       setUpdatingPassword(false)
     }
@@ -716,7 +740,7 @@ export default function Settings() {
               <CardTitle className="text-lg font-bold flex items-center gap-2">
                 <Bot className="w-5 h-5 text-blue-500" /> AI Behavior & Preferences
               </CardTitle>
-              <CardDescription>Configure AI Copilot capabilities, automated features, and response conciseness.</CardDescription>
+              <CardDescription>Customize your AI assistant, smart predictions, and response styles.</CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-6 pt-6">
@@ -726,21 +750,21 @@ export default function Settings() {
                   {
                     key: "enableCopilot",
                     label: "AI Copilot",
-                    desc: "Enable real-time conversational assistance across your financial dashboards.",
+                    desc: "Get instant, smart answers to your money questions.",
                     state: enableCopilot,
                     setState: setEnableCopilot,
                   },
                   {
                     key: "enableForecast",
                     label: "Spending Forecast",
-                    desc: "Generate machine-learning predictive cash flow and category forecasts.",
+                    desc: "Predict your next month's spending and savings.",
                     state: enableForecast,
                     setState: setEnableForecast,
                   },
                   {
                     key: "enableHealthScore",
                     label: "Financial Health Score",
-                    desc: "Display dynamic health score calculations based on spending habits.",
+                    desc: "Show your overall financial health score.",
                     state: enableHealthScore,
                     setState: setEnableHealthScore,
                   },
@@ -863,13 +887,22 @@ export default function Settings() {
               </CardHeader>
               <form onSubmit={handleUpdatePassword}>
                 <CardContent className="space-y-4 pt-6">
+                  {errorMessage && (
+                    <div className="p-3.5 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-semibold flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2 sm:col-span-2">
                       <Label className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">New Password</Label>
                       <Input
                         type="password"
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value)
+                          if (errorMessage) setErrorMessage(null)
+                        }}
                         placeholder="••••••••••••"
                         className="bg-muted/20 border-border/60 rounded-xl"
                       />
@@ -879,7 +912,10 @@ export default function Settings() {
                       <Input
                         type="password"
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value)
+                          if (errorMessage) setErrorMessage(null)
+                        }}
                         placeholder="••••••••••••"
                         className="bg-muted/20 border-border/60 rounded-xl"
                       />

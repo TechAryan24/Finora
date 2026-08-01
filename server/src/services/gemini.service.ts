@@ -1,4 +1,6 @@
+import { unifiedAIClient } from '../ai/client/unifiedAIClient';
 import { unifiedGeminiClient } from '../ai/client/geminiClient';
+import { unifiedGroqClient } from '../ai/client/groqClient';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -6,55 +8,50 @@ export interface GeminiTextResult {
   text: string;
 }
 
-// ─── GeminiService ──────────────────────────────────────────────────────────
+// ─── GeminiService (Unified AI Abstraction) ──────────────────────────────────
 
 /**
- * Shared Gemini AI service interface.
- * Delegates to UnifiedGeminiClient for production retry, key prefix logging,
- * and error classification.
+ * Shared Unified AI Service Interface.
+ * Delegates to UnifiedAIClient for Gemini primary + Groq automatic fallback,
+ * in-memory response caching, and structured JSON parsing.
  */
 export class GeminiService {
-  async generateText(prompt: string, label = 'text generation'): Promise<string> {
-    return unifiedGeminiClient.generateText(prompt, label);
+  async generateText(prompt: string, label = 'text generation', timeoutMs = 15000): Promise<string> {
+    return unifiedAIClient.generateText(prompt, label, timeoutMs);
   }
 
   async generateWithImage(
     prompt: string,
     imageBase64: string,
     mimeType: string,
-    label = 'image generation'
+    label = 'image generation',
+    timeoutMs = 20000
   ): Promise<string> {
-    return unifiedGeminiClient.generateWithImage(prompt, imageBase64, mimeType, label);
+    return unifiedAIClient.generateWithImage(prompt, imageBase64, mimeType, label, timeoutMs);
+  }
+
+  async generateStream(
+    prompt: string,
+    onChunk: (chunkText: string) => void,
+    label = 'stream generation'
+  ): Promise<string> {
+    return unifiedAIClient.generateStream(prompt, onChunk, label);
   }
 
   /**
-   * Strip markdown fences from a Gemini response, then JSON.parse().
-   * Returns null if the text cannot be parsed.
+   * Strip markdown fences from an LLM response and parse JSON.
    */
-  extractJSON(rawText: string): unknown | null {
+  extractJSON<T = unknown>(rawText: string): T | null {
     if (!rawText) return null;
-    const cleaned = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
-
-    const jsonMatch = cleaned.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-    if (!jsonMatch) return null;
-
     try {
-      return JSON.parse(jsonMatch[1]);
+      return unifiedAIClient.extractJSON<T>(rawText);
     } catch {
-      try {
-        return JSON.parse(cleaned);
-      } catch {
-        return null;
-      }
+      return null;
     }
   }
 
   getModelName(): string {
-    return unifiedGeminiClient.getActiveModelName();
+    return `${unifiedGeminiClient.getActiveModelName()} (Fallback: ${unifiedGroqClient.getModelName()})`;
   }
 }
 

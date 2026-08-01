@@ -133,4 +133,37 @@ export const authController = {
       return res.status(500).json({ error: err.message })
     }
   },
+
+  /**
+   * POST /api/auth/change-password
+   * Updates authenticated user's password in Supabase Auth
+   */
+  async changePassword(req: Request, res: Response) {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Unauthorized" })
+      }
+
+      const { newPassword } = req.body
+      if (!newPassword || typeof newPassword !== "string" || newPassword.trim().length < 6) {
+        return res.status(400).json({ error: "New password must be at least 6 characters long." })
+      }
+
+      // Update password using Supabase Admin Client
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(req.user.id, {
+        password: newPassword,
+      })
+
+      if (error) {
+        return res.status(400).json({ error: error.message })
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Password updated successfully!",
+      })
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message || "Failed to update password." })
+    }
+  },
 }

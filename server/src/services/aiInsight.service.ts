@@ -70,12 +70,15 @@ export class AIInsightService {
     },
     budgets: CategoryBudgetInfo[]
   ): Promise<AIHomeFeedResponse> {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const hasAIKey = !!(
+      (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here') ||
+      (process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'your_groq_api_key_here')
+    );
 
-    // ── 1. Generative AI Engine Integration (Google Gemini) ─────────────────────
-    if (apiKey && apiKey.trim() !== '' && apiKey !== 'your_gemini_api_key_here') {
+    // ── 1. Unified Generative AI Engine Integration (Gemini Primary + Groq Fallback) ──
+    if (hasAIKey) {
       try {
-        console.log(`[AIInsightService] Generating Home Feed via Google Gemini Generative AI (Model: ${geminiService.getModelName()})...`);
+        console.log(`[AIInsightService] Generating Home Feed via AI Engine (${geminiService.getModelName()})...`);
         const firstName = userName ? userName.split(' ')[0] : 'User';
         const prompt = `
 You are Finora's AI Financial Coach and Home Feed Intelligence Engine powered by Generative AI.

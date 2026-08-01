@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { prisma } from '../prisma/client';
 import { forecastEngineService } from '../services/forecastEngine.service';
 import { geminiService } from '../services/gemini.service';
 
@@ -12,6 +13,22 @@ export class ForecastController {
       const userId = req.user?.id;
       if (!userId) {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+
+      // Check AI forecast preference
+      const userPref = await prisma.userPreference.findUnique({ where: { userId } });
+      if (userPref && userPref.enableForecast === false) {
+        return res.json({
+          success: true,
+          disabled: true,
+          message: 'Spending Forecast is disabled in your AI preferences. Enable it in Settings to view category forecasts & cash flow predictions.',
+          overview: null,
+          categoryForecasts: [],
+          risks: [],
+          recommendations: [],
+          chartData: [],
+          structuredAiSummary: null
+        });
       }
 
       // 1. Run multi-stage deterministic forecasting engine
@@ -105,6 +122,15 @@ Rules:
       const userId = req.user?.id;
       if (!userId) {
         return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+
+      const userPref = await prisma.userPreference.findUnique({ where: { userId } });
+      if (userPref && userPref.enableForecast === false) {
+        return res.json({
+          success: true,
+          disabled: true,
+          message: 'Spending Forecast is disabled in your AI preferences. Enable it in Settings to recalculate predictions.',
+        });
       }
 
       const forecastData = await forecastEngineService.generateForecast(userId);

@@ -30,6 +30,7 @@ interface AddTransactionModalProps {
   onSuccess: () => void;
   defaultAccountId?: string;
   initialType?: 'EXPENSE' | 'INCOME' | 'TRANSFER';
+  autoStartVoice?: boolean;
 }
 
 const CATEGORIES = [

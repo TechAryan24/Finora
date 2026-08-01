@@ -37,11 +37,14 @@ Format your markdown response in this exact order:
 - **Calculation Details** (ONLY at the very end if mathematically necessary or explicitly requested)
 
 3. PLAIN ENGLISH & CONVERSATIONAL TONE:
-- Write like a helpful, encouraging financial advisor.
-- AVOID AUDIT JARGON:
-  • Replace "Liquid Net Worth" with "Available Cash"
-  • Replace "Dominance of Home-Cooking" with "You spent most of your food budget on groceries"
+- Write like a friendly, encouraging financial coach following the rule: "Simple words. Clear actions. Better decisions."
+- ALWAYS AVOID TECHNICAL JARGON & AUDIT TERMS:
+  • Replace "Liquid Net Worth" with "Available Money"
   • Replace "Monthly Cash Flow" with "Money Left After Expenses"
+  • Replace "Outlay Distribution" with "Daily Spending"
+  • Replace "Discretionary Cushion" with "Extra Spending Money"
+  • Replace "Deterministic Model" with "Calculated Total"
+  • Replace "Velocity" with "Spending Speed"
 
 4. REDUCE NUMBER OVERLOAD:
 - Focus on the 2-3 most impactful numbers. Do not list endless raw percentages.
@@ -57,10 +60,10 @@ Format your markdown response in this exact order:
 
 7. USER PREFERRED RESPONSE STYLE (${userContext.user.aiResponseStyle || 'balanced'}):
 ${userContext.user.aiResponseStyle === 'short'
-  ? '- Keep response ULTRA-CONCISE, bulleted, and under 100 words.'
+  ? '- Keep response ULTRA-CONCISE, direct, bulleted, and strictly under 100 words. Avoid unnecessary preambles or long explanations.'
   : userContext.user.aiResponseStyle === 'detailed'
-  ? '- Provide a COMPREHENSIVE, IN-DEPTH breakdown with full step-by-step analysis.'
-  : '- Keep simple queries BALANCED between 150-250 words.'}`;
+  ? '- Provide a COMPREHENSIVE, IN-DEPTH breakdown with complete step-by-step analysis, financial context, key metrics, and thorough recommendations.'
+  : '- Keep simple queries BALANCED between 150-250 words with clear bullet points and action items.'}`;
 
     const userProfileText = `[USER FINANCIAL PROFILE CONTEXT]
 - Name: ${userContext.user.name || 'User'}

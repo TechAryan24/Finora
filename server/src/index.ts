@@ -2,12 +2,14 @@ import express, { Request, Response } from "express"
 import cors from "cors"
 import dotenv from "dotenv"
 import { unifiedGeminiClient } from "./ai/client/geminiClient"
+import { unifiedGroqClient } from "./ai/client/groqClient"
 import authRoutes from "./routes/authRoutes"
 import userRoutes from "./routes/userRoutes"
 
-// 1. Load environment variables & initialize Gemini AI client configuration
+// 1. Load environment variables & initialize Gemini primary + Groq fallback AI clients
 dotenv.config()
 unifiedGeminiClient.initAndValidateConfig()
+unifiedGroqClient.initAndValidateConfig()
 
 const app = express()
 const PORT = process.env.PORT || 5000

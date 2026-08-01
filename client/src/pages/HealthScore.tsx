@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
 import { Loader } from '@/components/ui/Loader';
 import { motion } from 'framer-motion';
 import {
@@ -20,6 +21,7 @@ import {
   Zap,
   Bot,
   ShieldCheck,
+  Settings as SettingsIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -57,6 +59,7 @@ const CARD_ICONS: Record<string, any> = {
 
 export default function HealthScore() {
   const navigate = useNavigate();
+  const { dbUser } = useAuth();
   const [data, setData] = useState<HealthScoreResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -90,13 +93,32 @@ export default function HealthScore() {
     );
   }
 
+  if ((data as any)?.disabled || dbUser?.preferences?.enableHealthScore === false) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[420px] space-y-5 text-center p-8 bg-muted/20 border border-border/40 rounded-3xl">
+        <div className="p-4 rounded-full bg-amber-500/10 text-amber-500">
+          <Bot className="h-10 w-10" />
+        </div>
+        <div className="space-y-2 max-w-md">
+          <h3 className="text-xl font-bold text-foreground">Financial Health Score Disabled</h3>
+          <p className="text-sm text-muted-foreground">
+            Financial Health Score is turned off. Turn it on in Settings to view calculations.
+          </p>
+        </div>
+        <Button onClick={() => navigate('/settings')} className="rounded-xl font-bold gap-2 bg-primary text-primary-foreground">
+          <SettingsIcon className="h-4 w-4" /> Enable in Settings
+        </Button>
+      </div>
+    );
+  }
+
   // Fallbacks from backend response
   const score = data?.score ?? 84;
   const grade = data?.grade ?? 'B+';
   const rating = data?.rating ?? 'Good Financial Health';
   const explanation =
     data?.explanation ??
-    "Your finances are healthy overall. You're managing your budget well, but increasing your savings would significantly improve your financial stability.";
+    "Your money management looks good! You are staying within budget. Saving a little more each month will boost your score further.";
   const lastUpdated = data?.lastUpdated
     ? new Date(data.lastUpdated).toLocaleDateString('en-US', {
         month: 'short',
@@ -110,7 +132,7 @@ export default function HealthScore() {
   const trend = data?.trend ?? 'UP';
   const snapshotCards = data?.snapshotCards || [];
   const topPriorities = data?.topPriorities || [];
-  const strengths = data?.strengths || ['✓ Active connected accounts tracking cash flow'];
+  const strengths = data?.strengths || ['✓ Connected accounts tracking your money'];
   const weaknesses = data?.weaknesses || [];
   const historicalScores = data?.historicalScores || [];
   const bestMonth = data?.bestMonth || { month: 'May', score: score };

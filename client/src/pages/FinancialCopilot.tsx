@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +9,10 @@ import {
   Paperclip, 
   Square, 
   RotateCcw,
-  X
+  X,
+  Bot,
+  Settings as SettingsIcon,
+  AlertCircle
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { CopilotService } from "@/services/copilotService";
@@ -28,6 +33,10 @@ const item = {
 };
 
 export default function FinancialCopilot() {
+  const navigate = useNavigate();
+  const { dbUser } = useAuth();
+  const isCopilotDisabled = dbUser?.preferences?.enableCopilot === false;
+
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [inputQuery, setInputQuery] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -75,12 +84,12 @@ export default function FinancialCopilot() {
         {
           id: 'welcome-1',
           sender: 'copilot',
-          text: 'Hello! I am your AI Financial Copilot. I have synchronized with your accounts, transaction history, and monthly budgets. How can I assist your financial planning today?',
+          text: 'Hi there! I am your AI Money Assistant. I can help you check your spending, track your budget, and answer any money questions. How can I help you today?',
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           insights: [
-            "Autonomous Data Retrieval Active",
-            "Zero Assumptions & Anti-Hallucination Guardrails",
-            "Real-time Tool Execution Engine"
+            "Connected to your accounts",
+            "Accurate & reliable answers",
+            "Live financial data"
           ]
         }
       ]);
@@ -165,6 +174,7 @@ export default function FinancialCopilot() {
   };
 
   const handleSendMessage = async (queryText?: string, receiptBase64?: string, receiptMimeType?: string) => {
+    if (isCopilotDisabled) return;
     const textToSend = queryText || inputQuery;
     const base64ToSend = receiptBase64 || selectedFile?.base64;
     const mimeToSend = receiptMimeType || selectedFile?.mimeType;
@@ -330,39 +340,56 @@ export default function FinancialCopilot() {
               </div>
             )}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendMessage();
-              }}
-              className="flex items-center gap-2"
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => fileInputRef.current?.click()}
-                className="rounded-xl h-11 w-11 shrink-0 hover:bg-primary/10"
-                title="Attach receipt or document for AI Vision analysis"
+            {isCopilotDisabled ? (
+              <div className="flex items-center justify-between p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-600 dark:text-amber-400">
+                <div className="flex items-center gap-2.5 text-sm font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-500" />
+                  <span>AI Copilot is currently disabled in your AI settings.</span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/settings')}
+                  className="rounded-lg text-xs font-semibold gap-1.5 border-amber-500/30 hover:bg-amber-500/20"
+                >
+                  <SettingsIcon className="w-3.5 h-3.5" /> Enable in Settings
+                </Button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendMessage();
+                }}
+                className="flex items-center gap-2"
               >
-                <Paperclip className="h-4 w-4 text-primary" />
-              </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-xl h-11 w-11 shrink-0 hover:bg-primary/10"
+                  title="Attach receipt or document for AI Vision analysis"
+                >
+                  <Paperclip className="h-4 w-4 text-primary" />
+                </Button>
 
-              <Input
-                value={inputQuery}
-                onChange={(e) => setInputQuery(e.target.value)}
-                placeholder="Ask anything about your money, e.g. 'How much did I spend this month?'..."
-                className="flex-1 rounded-xl h-11 text-sm font-semibold"
-              />
+                <Input
+                  value={inputQuery}
+                  onChange={(e) => setInputQuery(e.target.value)}
+                  placeholder="Ask anything about your money, e.g. 'How much did I spend this month?'..."
+                  className="flex-1 rounded-xl h-11 text-sm font-semibold"
+                />
 
-              <Button
-                type="submit"
-                disabled={(!inputQuery.trim() && !selectedFile) || isStreaming}
-                className="rounded-xl h-11 px-5 font-bold gap-2 bg-primary text-primary-foreground"
-              >
-                <span>Send</span> <Send className="h-4 w-4" />
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  disabled={(!inputQuery.trim() && !selectedFile) || isStreaming}
+                  className="rounded-xl h-11 px-5 font-bold gap-2 bg-primary text-primary-foreground"
+                >
+                  <span>Send</span> <Send className="h-4 w-4" />
+                </Button>
+              </form>
+            )}
           </div>
         </Card>
 

@@ -60,6 +60,34 @@
     --input: 217.2 32.6% 17.5%;
     --ring: 262 83% 68%;
   }
+
+  /* Finora Dynamic Accent Colors */
+  [data-accent="purple"] {
+    --primary: 262 83% 58%;
+    --ring: 262 83% 58%;
+  }
+  .dark[data-accent="purple"], .dark [data-accent="purple"] {
+    --primary: 262 83% 68%;
+    --ring: 262 83% 68%;
+  }
+
+  [data-accent="blue"] {
+    --primary: 221.2 83.2% 53.3%;
+    --ring: 221.2 83.2% 53.3%;
+  }
+  .dark[data-accent="blue"], .dark [data-accent="blue"] {
+    --primary: 217.2 91.2% 59.8%;
+    --ring: 217.2 91.2% 59.8%;
+  }
+
+  [data-accent="emerald"] {
+    --primary: 160 84% 39%;
+    --ring: 160 84% 39%;
+  }
+  .dark[data-accent="emerald"], .dark [data-accent="emerald"] {
+    --primary: 160 84% 48%;
+    --ring: 160 84% 48%;
+  }
 }
 
 @layer base {
