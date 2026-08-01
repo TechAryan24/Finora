@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { reportService, type ReportFilters } from '@/services/reportService';
-import { History, Download, Mail, Trash2, CheckCircle2, Send } from 'lucide-react';
+import { History, Download, Mail, Trash2, Loader2, Send } from 'lucide-react';
 
 interface ReportHistoryDrawerProps {
   open: boolean;
@@ -93,7 +93,12 @@ export default function ReportHistoryDrawer({ open, onOpenChange, filters }: Rep
         </DialogHeader>
 
         <div className="py-2">
-          {historyItems.length === 0 ? (
+          {loading ? (
+            <div className="text-center py-10 space-y-2">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+              <p className="text-xs text-muted-foreground font-medium">Loading history...</p>
+            </div>
+          ) : historyItems.length === 0 ? (
             <div className="text-center py-10 bg-muted/10 rounded-2xl border border-dashed border-border/40 space-y-2">
               <History className="h-8 w-8 text-muted-foreground mx-auto opacity-50" />
               <p className="text-sm font-semibold text-foreground">No Report History Yet</p>

@@ -47,12 +47,10 @@ export function HeroSection() {
             transition={{ duration: 0.6, delay: 0.1 }}
             className="text-4xl sm:text-6xl xl:text-7xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.05]"
           >
-            Your{" "}
+            Smarter Money Starts with{" "}
             <span className="relative inline-block text-[#4F46E5] dark:text-indigo-400 font-black">
-              AI Financial
-            </span>{" "}
-            <br />
-            Copilot for Smarter Money Decisions.
+              AI
+            </span>
           </motion.h1>
 
           {/* Subheading */}
@@ -62,7 +60,7 @@ export function HeroSection() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="text-base sm:text-xl text-slate-600 dark:text-slate-400 font-normal leading-relaxed max-w-xl"
           >
-            Finora automatically tracks spending, predicts future expenses, provides real-time financial insights, detects unusual transactions, and helps you achieve your wealth goals using intelligent AI.
+            Finora automatically tracks your finances, finds spending patterns, predicts upcoming expenses, and gives you personalized insights to help you save more.
           </motion.p>
 
         </div>

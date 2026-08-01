@@ -10,7 +10,6 @@ import {
   Square, 
   RotateCcw,
   X,
-  Bot,
   Settings as SettingsIcon,
   AlertCircle
 } from "lucide-react";

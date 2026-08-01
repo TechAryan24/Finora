@@ -6,13 +6,13 @@ import { HeroSection } from "@/components/landing/HeroSection"
 import { AICopilotSection } from "@/components/landing/AICopilotSection"
 import { SmartFeaturesSection } from "@/components/landing/SmartFeaturesSection"
 import { DashboardShowcase } from "@/components/landing/DashboardShowcase"
-import { ComparisonSection } from "@/components/landing/ComparisonSection"
 import { AIInsightsSection } from "@/components/landing/AIInsightsSection"
 import { VoiceOCRSection } from "@/components/landing/VoiceOCRSection"
 import { PricingSection } from "@/components/landing/PricingSection"
 import { FAQSection } from "@/components/landing/FAQSection"
 import { FinalCTA } from "@/components/landing/FinalCTA"
 import { Footer } from "@/components/landing/Footer"
+import { BackgroundBeams } from "@/components/ui/background-beams"
 import {
   Dialog,
   DialogContent,
@@ -26,13 +26,16 @@ export default function Home() {
   const [demoModalOpen, setDemoModalOpen] = useState(false)
 
   return (
-    <PageTransition className="min-h-screen bg-[#FAFAFD] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 font-sans selection:bg-indigo-500/20">
+    <PageTransition className="min-h-screen bg-[#FAFAFD] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 font-sans selection:bg-indigo-500/20 relative">
       
+      {/* Background Beams with light and dark theme support */}
+      <BackgroundBeams className="top-0 left-0 right-0 h-[1100px]" />
+
       {/* Floating Glass Pill Navigation Bar */}
       <Navbar />
 
       {/* Main Landing Sections */}
-      <main className="relative overflow-hidden">
+      <main className="relative z-10 overflow-hidden">
         {/* 1. Hero Section with AI Workspace */}
         <HeroSection />
 
@@ -45,10 +48,7 @@ export default function Home() {
         {/* 4. Interactive Dashboard Showcase */}
         <DashboardShowcase />
 
-        {/* 5. Why Finora Comparison Section */}
-        <ComparisonSection />
-
-        {/* 6. Real-Time AI Insights Section */}
+        {/* 5. Real-Time AI Insights Section */}
         <AIInsightsSection />
 
         {/* 7. Voice + OCR Capture Section */}

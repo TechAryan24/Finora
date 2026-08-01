@@ -69,8 +69,8 @@ export class ReportService {
       reportRepository.getTopExpense(userId, startDate, endDate, accountIds),
     ]);
 
-    const incomeGroup = groups.find((g) => g.type === 'INCOME');
-    const expenseGroup = groups.find((g) => g.type === 'EXPENSE');
+    const incomeGroup = groups.find((g: any) => g.type === 'INCOME');
+    const expenseGroup = groups.find((g: any) => g.type === 'EXPENSE');
 
     const totalIncome = financialAnalyticsService.calculateIncome([
       { id: '1', amount: incomeGroup?._sum.amount ?? 0, type: 'INCOME', category: 'General', date: startDate }
@@ -90,8 +90,8 @@ export class ReportService {
     // Previous period comparison
     const { prevStart, prevEnd } = getPreviousPeriod(startDate, endDate);
     const prevGroups = await reportRepository.getSummaryGroups(userId, prevStart, prevEnd, accountIds);
-    const prevIncome = prevGroups.find((g) => g.type === 'INCOME')?._sum.amount ?? 0;
-    const prevExpenses = prevGroups.find((g) => g.type === 'EXPENSE')?._sum.amount ?? 0;
+    const prevIncome = prevGroups.find((g: any) => g.type === 'INCOME')?._sum.amount ?? 0;
+    const prevExpenses = prevGroups.find((g: any) => g.type === 'EXPENSE')?._sum.amount ?? 0;
     const prevNet = prevIncome - prevExpenses;
 
     const incomeChange = financialAnalyticsService.calculateGrowth(totalIncome, prevIncome);
@@ -190,7 +190,7 @@ export class ReportService {
     type: 'INCOME' | 'EXPENSE'
   ) {
     const rows = await reportRepository.getCategoryBreakdown(userId, startDate, endDate, accountIds, type);
-    const mappedCategoryTxns = rows.map((r, i) => ({
+    const mappedCategoryTxns = rows.map((r: any, i: number) => ({
       id: String(i),
       amount: r._sum.amount ?? 0,
       type,
@@ -249,7 +249,7 @@ export class ReportService {
 
   async getLargestTransactions(userId: string, startDate: Date, endDate: Date, accountIds: string[]) {
     const rows = await reportRepository.getLargestTransactions(userId, startDate, endDate, accountIds, 10);
-    return rows.map((r, i) => ({
+    return rows.map((r: any, i: number) => ({
       rank: i + 1,
       id: r.id,
       merchant: r.merchant || r.description || 'Unknown',
@@ -370,7 +370,7 @@ export class ReportService {
       spentByCategory[e.category] = (spentByCategory[e.category] ?? 0) + e.amount;
     }
 
-    const categories = monthlyBudget.categories.map((c) => {
+    const categories = monthlyBudget.categories.map((c: any) => {
       const spent = spentByCategory[c.category] ?? 0;
       const metrics = financialAnalyticsService.calculateCategoryBudgetMetrics(spent, c.limit);
 
@@ -386,7 +386,7 @@ export class ReportService {
     });
 
     const totalBudget = monthlyBudget.totalAmount;
-    const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+    const totalSpent = expenses.reduce((s: number, e: any) => s + e.amount, 0);
 
     return {
       month,
@@ -426,7 +426,7 @@ export class ReportService {
 
     const budgetVsActual = await this.getBudgetVsActual(userId, now.getMonth() + 1, now.getFullYear(), accountIds);
 
-    const categoryBudgets = (budgetVsActual?.categories || []).map((c) => ({
+    const categoryBudgets = (budgetVsActual?.categories || []).map((c: any) => ({
       category: c.category,
       limit: c.budget,
       spent: c.spent,
@@ -441,7 +441,7 @@ export class ReportService {
         orderBy: [{ year: 'asc' }, { month: 'asc' }],
     });
 
-    const historicalScores = snapshots.map(s => {
+    const historicalScores = snapshots.map((s: any) => {
         const d = new Date();
         d.setMonth(s.month - 1);
         return {
@@ -501,7 +501,7 @@ export class ReportService {
         });
         
         // Ensure current month is in historical scores for chart if not already fetched
-        if (!historicalScores.find(h => h.month === now.toLocaleString('default', { month: 'short' }))) {
+        if (!historicalScores.find((h: any) => h.month === now.toLocaleString('default', { month: 'short' }))) {
             healthBreakdown.historicalScores.push({
                 month: now.toLocaleString('default', { month: 'short' }),
                 score: healthBreakdown.score
@@ -560,7 +560,7 @@ Rules:
         prisma.account.findMany({ where: { userId, isArchived: false } }),
       ]);
 
-      const currentTxns = currentRaw.map((t, i) => ({
+      const currentTxns = currentRaw.map((t: any, i: number) => ({
         id: String(i),
         amount: t.amount,
         type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
@@ -568,7 +568,7 @@ Rules:
         date: t.date,
       }));
 
-      const prevTxns = prevRaw.map((t, i) => ({
+      const prevTxns = prevRaw.map((t: any, i: number) => ({
         id: String(i),
         amount: t.amount,
         type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
@@ -576,7 +576,7 @@ Rules:
         date: t.date,
       }));
 
-      const accountItems = userAccounts.map(a => ({
+      const accountItems = userAccounts.map((a: any) => ({
         id: a.id,
         name: a.name,
         type: a.type,
@@ -614,7 +614,7 @@ Rules:
         prisma.account.findMany({ where: { userId, isArchived: false } }),
       ]);
 
-      const currentTxns = currentRaw.map((t, i) => ({
+      const currentTxns = currentRaw.map((t: any, i: number) => ({
         id: String(i),
         amount: t.amount,
         type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
@@ -622,7 +622,7 @@ Rules:
         date: t.date,
       }));
 
-      const prevTxns = prevRaw.map((t, i) => ({
+      const prevTxns = prevRaw.map((t: any, i: number) => ({
         id: String(i),
         amount: t.amount,
         type: t.type as 'INCOME' | 'EXPENSE' | 'TRANSFER',
@@ -630,7 +630,7 @@ Rules:
         date: t.date,
       }));
 
-      const accountItems = userAccounts.map(a => ({
+      const accountItems = userAccounts.map((a: any) => ({
         id: a.id,
         name: a.name,
         type: a.type,

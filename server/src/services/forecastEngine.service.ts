@@ -161,15 +161,15 @@ export class ForecastEngineService {
     ]);
 
     const activeAccountsCount = userAccounts.length;
-    const totalBalance = userAccounts.reduce((sum, a) => sum + (a.currentBalance || 0), 0);
+    const totalBalance = userAccounts.reduce((sum: number, a: { currentBalance: number | null }) => sum + (a.currentBalance || 0), 0);
 
     // 2. Filter valid expense & income transactions
-    const validExpenses = allTransactions.filter(t => t.type === 'EXPENSE' && t.amount > 0);
-    const validIncome = allTransactions.filter(t => t.type === 'INCOME' && t.amount > 0);
+    const validExpenses = allTransactions.filter((t: any) => t.type === 'EXPENSE' && t.amount > 0);
+    const validIncome = allTransactions.filter((t: any) => t.type === 'INCOME' && t.amount > 0);
 
     // Calculate historical monthly buckets
     const monthMap = new Map<string, { income: number; expense: number; count: number }>();
-    allTransactions.forEach(t => {
+    allTransactions.forEach((t: any) => {
       if (!t.date) return;
       const d = new Date(t.date);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -193,7 +193,7 @@ export class ForecastEngineService {
 
     // Category grouping & MAD Outlier Filtering
     const catTxMap = new Map<string, { amounts: number[]; dates: Date[] }>();
-    validExpenses.forEach(t => {
+    validExpenses.forEach((t: any) => {
       const cat = t.category || 'General';
       if (!catTxMap.has(cat)) {
         catTxMap.set(cat, { amounts: [], dates: [] });
@@ -264,7 +264,7 @@ export class ForecastEngineService {
     totalPredictedExpenses = Math.round(totalPredictedExpenses * 100) / 100;
 
     // 4. Adaptive Income Forecasting based on real database records
-    const incomeAmounts = validIncome.map(t => t.amount);
+    const incomeAmounts = validIncome.map((t: any) => t.amount);
     const { cleanAmounts: cleanIncome } = this.detectOutliers(incomeAmounts);
     const totalHistoricalIncome = cleanIncome.reduce((s, t) => s + t, 0);
     const predictedIncome = Math.round((totalHistoricalIncome / historicalMonthsCount) * 100) / 100;
@@ -275,17 +275,17 @@ export class ForecastEngineService {
     const majorOutflows: MajorCashOutflow[] = [];
 
     // Filter merchants that are genuinely recurring bills, utilities, rent, or subscriptions
-    const recurringMerchants = merchantProfiles.filter(m => {
+    const recurringMerchants = merchantProfiles.filter((m: any) => {
       const cat = (m.category || '').toLowerCase();
       const isBillCategory = cat.includes('bill') || cat.includes('utility') || cat.includes('housing') || cat.includes('rent') || cat.includes('subscription');
       return m.isRecurring || isBillCategory;
     });
 
-    recurringMerchants.forEach((m) => {
+    recurringMerchants.forEach((m: any) => {
       // Find latest completed expense transaction for this merchant
       const merchantTxns = validExpenses
-        .filter(t => t.merchant && t.merchant.toLowerCase() === m.normalizedName.toLowerCase())
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        .filter((t: any) => t.merchant && t.merchant.toLowerCase() === m.normalizedName.toLowerCase())
+        .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
       if (merchantTxns.length > 0) {
         const lastTx = merchantTxns[0];
@@ -331,10 +331,10 @@ export class ForecastEngineService {
 
     // 8. Risk Detection Engine
     const risks: ForecastRiskAlert[] = [];
-    const activeBudget = monthlyBudgets.find(b => b.month === currentMonth && b.year === currentYear);
+    const activeBudget = monthlyBudgets.find((b: any) => b.month === currentMonth && b.year === currentYear);
     if (activeBudget && activeBudget.categories) {
-      activeBudget.categories.forEach(cb => {
-        const catForecast = categoryForecasts.find(c => c.category === cb.category);
+      activeBudget.categories.forEach((cb: any) => {
+        const catForecast = categoryForecasts.find((c: any) => c.category === cb.category);
         if (catForecast && catForecast.forecastAmount > cb.limit) {
           const overrun = Math.round((catForecast.forecastAmount - cb.limit) * 100) / 100;
           risks.push({
@@ -487,9 +487,9 @@ export class ForecastEngineService {
     const rawData = await this.generateForecast(userId);
     const userAccounts = await prisma.account.findMany({ where: { userId, isArchived: false } });
     const allTx = await prisma.transaction.findMany({ where: { account: { userId, isArchived: false } } });
-    const expenseTx = allTx.filter(t => t.type === 'EXPENSE' && t.amount > 0);
-    const incomeTx = allTx.filter(t => t.type === 'INCOME' && t.amount > 0);
-    const totalBalance = userAccounts.reduce((s, a) => s + (a.currentBalance || 0), 0);
+    const expenseTx = allTx.filter((t: any) => t.type === 'EXPENSE' && t.amount > 0);
+    const incomeTx = allTx.filter((t: any) => t.type === 'INCOME' && t.amount > 0);
+    const totalBalance = userAccounts.reduce((s: number, a: any) => s + (a.currentBalance || 0), 0);
 
     return {
       timestamp: new Date().toISOString(),
@@ -519,7 +519,7 @@ export class ForecastEngineService {
         },
         predictedIncome: {
           formula: "totalHistoricalIncome / max(1, historicalMonthsCount)",
-          rawTotalIncome: incomeTx.reduce((s, t) => s + t.amount, 0),
+          rawTotalIncome: incomeTx.reduce((s: number, t: any) => s + t.amount, 0),
           historicalMonths: rawData.overview.totalHistoricalMonths,
           finalValue: rawData.overview.predictedIncome,
           status: "MATCHED"

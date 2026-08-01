@@ -21,6 +21,7 @@ function catColor(cat: string, i: number) {
 
 interface LargestTransactionsProps {
   data: LargestTransaction[];
+  totalCount?: number;
 }
 
 export default function LargestTransactions({ data }: LargestTransactionsProps) {

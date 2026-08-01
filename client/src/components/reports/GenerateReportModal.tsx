@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { reportService, type ReportFilters } from '@/services/reportService';
-import { FileText, Download, Loader2, Sparkles, SlidersHorizontal } from 'lucide-react';
+import { FileText, Download, Loader2, SlidersHorizontal } from 'lucide-react';
 
 interface GenerateReportModalProps {
   open: boolean;
