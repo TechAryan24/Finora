@@ -32,7 +32,7 @@ export const generateFinancialReportTool: ToolDefinition = {
     const catMap: Record<string, number> = {};
     const merchantMap: Record<string, number> = {};
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       if (t.type === 'INCOME') totalIncome += t.amount;
       if (t.type === 'EXPENSE') {
         totalExpense += t.amount;
@@ -101,7 +101,7 @@ export const generateMonthlyInsightsTool: ToolDefinition = {
     let totalExpense = 0;
     const catMap: Record<string, number> = {};
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       if (t.type === 'EXPENSE') {
         totalExpense += t.amount;
         catMap[t.category] = (catMap[t.category] || 0) + t.amount;

@@ -39,7 +39,7 @@ export class BudgetRepository {
     const name = data.name || defaultName;
 
     // Use transaction to update monthly budget and linked budget accounts
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx: any) => {
       const budget = await tx.monthlyBudget.upsert({
         where: {
           userId_month_year: {

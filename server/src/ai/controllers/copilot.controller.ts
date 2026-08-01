@@ -97,11 +97,38 @@ export class CopilotController {
         historyMessages: (conversation.messages || []).slice(-6).map((m: any) => ({ role: m.role, content: m.content }))
       });
 
-      // 5. Stream Generation from Gemini AI
+      // 5. Stream Generation from Gemini AI with thinking block filter
       let fullGeneratedText = '';
+      let isThinking = false;
+      let streamBuffer = '';
+
       await GeminiCopilotClient.generateStream(prompt, (chunkText) => {
         fullGeneratedText += chunkText;
-        sendSSE('chunk', { text: chunkText });
+        streamBuffer += chunkText;
+
+        if (streamBuffer.toLowerCase().includes('<think>') && !streamBuffer.toLowerCase().includes('</think>')) {
+          isThinking = true;
+          return;
+        }
+
+        if (isThinking && streamBuffer.toLowerCase().includes('</think>')) {
+          isThinking = false;
+          const endIdx = streamBuffer.toLowerCase().indexOf('</think>');
+          const cleanChunk = streamBuffer.substring(endIdx + 8).trim();
+          streamBuffer = '';
+          if (cleanChunk) {
+            sendSSE('chunk', { text: cleanChunk });
+          }
+          return;
+        }
+
+        if (!isThinking) {
+          const textToSend = streamBuffer;
+          streamBuffer = '';
+          if (textToSend) {
+            sendSSE('chunk', { text: textToSend });
+          }
+        }
       });
 
       // 6. Response Validation & Key Insight Extraction

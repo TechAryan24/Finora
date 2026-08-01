@@ -36,7 +36,7 @@ export const compareMonthsTool: ToolDefinition = {
       let income = 0;
       let expense = 0;
 
-      txs.forEach(t => {
+      txs.forEach((t: any) => {
         if (t.type === 'INCOME') income += t.amount;
         if (t.type === 'EXPENSE') expense += t.amount;
       });
@@ -85,7 +85,7 @@ export const predictExpensesTool: ToolDefinition = {
     const categoryTotals: Record<string, number> = {};
     let grandTotal = 0;
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       grandTotal += t.amount;
       categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
     });
@@ -137,13 +137,13 @@ export const detectAnomaliesTool: ToolDefinition = {
       return { anomalies: [], count: 0, message: 'No recent expenses found to analyze.' };
     }
 
-    const totalSpent = transactions.reduce((sum, t) => sum + t.amount, 0);
+    const totalSpent = transactions.reduce((sum: number, t: any) => sum + t.amount, 0);
     const avgAmount = totalSpent / transactions.length;
     const anomalyCutoff = avgAmount * multiplier;
 
     const anomalies = transactions
-      .filter(t => t.amount >= anomalyCutoff || t.amount >= 10000)
-      .map(t => ({
+      .filter((t: any) => t.amount >= anomalyCutoff || t.amount >= 10000)
+      .map((t: any) => ({
         id: t.id,
         merchant: t.merchant || t.description || 'Unknown',
         amount: t.amount,
@@ -189,7 +189,7 @@ export const getRecurringPaymentsTool: ToolDefinition = {
 
     const merchantMap: Record<string, { count: number; total: number; latestCategory: string; lastDate: string }> = {};
 
-    recentTx.forEach(t => {
+    recentTx.forEach((t: any) => {
       const name = (t.merchant || t.description || 'Other').trim().toLowerCase();
       if (!merchantMap[name]) {
         merchantMap[name] = { count: 0, total: 0, latestCategory: t.category, lastDate: t.date.toISOString().split('T')[0] };
@@ -210,7 +210,7 @@ export const getRecurringPaymentsTool: ToolDefinition = {
 
     return {
       totalSubscriptions: detectedSubscriptions.length,
-      monthlyEstimatedOutflow: detectedSubscriptions.reduce((sum, s) => sum + s.estimatedMonthlyCost, 0),
+      monthlyEstimatedOutflow: detectedSubscriptions.reduce((sum: number, s: any) => sum + s.estimatedMonthlyCost, 0),
       subscriptions: detectedSubscriptions
     };
   }
@@ -228,11 +228,11 @@ export const getInvestmentsTool: ToolDefinition = {
       where: { userId: ctx.userId, isArchived: false }
     });
 
-    const investmentAccounts = accounts.filter(a => a.type === 'SAVINGS' || a.name.toLowerCase().includes('invest') || a.name.toLowerCase().includes('stocks'));
+    const investmentAccounts = accounts.filter((a: any) => a.type === 'SAVINGS' || a.name.toLowerCase().includes('invest') || a.name.toLowerCase().includes('stocks'));
 
     return {
-      totalInvestmentValue: investmentAccounts.reduce((sum, a) => sum + a.currentBalance, 0),
-      accounts: investmentAccounts.map(a => ({
+      totalInvestmentValue: investmentAccounts.reduce((sum: number, a: any) => sum + a.currentBalance, 0),
+      accounts: investmentAccounts.map((a: any) => ({
         id: a.id,
         name: a.name,
         type: a.type,

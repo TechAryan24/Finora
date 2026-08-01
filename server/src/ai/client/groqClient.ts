@@ -145,6 +145,10 @@ export class UnifiedGroqClient {
   public getModelName(): string {
     return this.defaultTextModel;
   }
+
+  public getVisionModelName(): string {
+    return this.defaultVisionModel;
+  }
 }
 
 export const unifiedGroqClient = UnifiedGroqClient.getInstance();

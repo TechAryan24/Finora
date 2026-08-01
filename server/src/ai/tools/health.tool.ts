@@ -36,13 +36,13 @@ export const getFinancialHealthTool: ToolDefinition = {
     let incomeTotal = 0;
     let expenseTotal = 0;
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       if (t.type === 'INCOME') incomeTotal += t.amount;
       if (t.type === 'EXPENSE') expenseTotal += t.amount;
     });
 
     const savingsRate = incomeTotal > 0 ? Number((((incomeTotal - expenseTotal) / incomeTotal) * 100).toFixed(1)) : 0;
-    const totalBalance = accounts.reduce((sum, a) => sum + a.currentBalance, 0);
+    const totalBalance = accounts.reduce((sum: number, a: any) => sum + a.currentBalance, 0);
 
     const calculatedScore = latestSnapshot ? latestSnapshot.score : Math.max(30, Math.min(100, Math.round(50 + savingsRate * 0.5 + (totalBalance > 1000 ? 15 : 5))));
 

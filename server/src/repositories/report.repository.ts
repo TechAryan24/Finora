@@ -7,7 +7,7 @@ export class ReportRepository {
       where: { userId, isArchived: false },
       select: { id: true },
     });
-    return accounts.map((a) => a.id);
+    return accounts.map((a: any) => a.id);
   }
 
   /** Build the shared `where` clause for transaction queries */

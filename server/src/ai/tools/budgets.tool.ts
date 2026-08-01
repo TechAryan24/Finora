@@ -46,13 +46,13 @@ export const getBudgetsTool: ToolDefinition = {
     const categorySpendMap: Record<string, number> = {};
     let totalActualSpent = 0;
 
-    actualExpenses.forEach(t => {
+    actualExpenses.forEach((t: any) => {
       totalActualSpent += t.amount;
       const cat = t.category || 'General';
       categorySpendMap[cat] = (categorySpendMap[cat] || 0) + t.amount;
     });
 
-    const categoriesWithSpend = budget.categories.map(c => {
+    const categoriesWithSpend = budget.categories.map((c: any) => {
       const spent = categorySpendMap[c.category] || 0;
       const remaining = c.limit - spent;
       return {
@@ -232,8 +232,8 @@ export const compareCategoriesTool: ToolDefinition = {
     const currMap: Record<string, number> = {};
     const prevMap: Record<string, number> = {};
 
-    currExpenses.forEach(t => { currMap[t.category] = (currMap[t.category] || 0) + t.amount; });
-    prevExpenses.forEach(t => { prevMap[t.category] = (prevMap[t.category] || 0) + t.amount; });
+    currExpenses.forEach((t: any) => { currMap[t.category] = (currMap[t.category] || 0) + t.amount; });
+    prevExpenses.forEach((t: any) => { prevMap[t.category] = (prevMap[t.category] || 0) + t.amount; });
 
     const allCategories = Array.from(new Set([...Object.keys(currMap), ...Object.keys(prevMap)]));
 

@@ -8,6 +8,7 @@ import { ValidationContext } from './healthScore/healthScore.types';
 import { ruleEngineService } from './ruleEngine.service';
 import { aiInsightService } from './aiInsight.service';
 import { geminiService } from './gemini.service';
+import { stripThinkingProcess } from '../ai/client/unifiedAIClient';
 import { prisma } from '../prisma/client';
 
 
@@ -540,8 +541,9 @@ Rules:
 - Return ONLY the raw plain text paragraph.
 `;
       const rawText = await geminiService.generateText(prompt, 'HealthScoreSummary');
-      if (rawText && rawText.trim()) {
-        aiSummary = rawText.trim();
+      const cleanSummary = stripThinkingProcess(rawText);
+      if (cleanSummary && cleanSummary.trim()) {
+        aiSummary = cleanSummary.trim();
       }
     } catch (err: any) {
       console.warn('[ReportService] Gemini AI Health Score summary fallback:', err.message || err);

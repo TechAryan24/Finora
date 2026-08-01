@@ -41,7 +41,7 @@ export class ReceiptInsightsService {
       });
 
       if (monthCategoryTx.length > 1) {
-        const total = monthCategoryTx.reduce((s, t) => s + t.amount, 0);
+        const total = monthCategoryTx.reduce((s: number, t: any) => s + t.amount, 0);
         insights.push(
           `You've spent ${symbol}${total.toLocaleString('en-IN', { maximumFractionDigits: 0 })} on ${category} this month across ${monthCategoryTx.length} transactions.`
         );
@@ -60,7 +60,7 @@ export class ReceiptInsightsService {
       });
 
       if (merchantHistory.length >= 2) {
-        const avgAmount = merchantHistory.reduce((s, t) => s + t.amount, 0) / merchantHistory.length;
+        const avgAmount = merchantHistory.reduce((s: number, t: any) => s + t.amount, 0) / merchantHistory.length;
         const diffPct   = Math.round(((amount - avgAmount) / avgAmount) * 100);
         const absDiff   = Math.abs(diffPct);
 

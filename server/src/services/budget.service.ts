@@ -70,7 +70,7 @@ export class BudgetService {
     if (filterAccountId && filterAccountId !== 'ALL') {
       accountIdsFilter = [filterAccountId];
     } else if (monthlyBudget?.budgetAccounts && monthlyBudget.budgetAccounts.length > 0) {
-      accountIdsFilter = monthlyBudget.budgetAccounts.map(ba => ba.accountId);
+      accountIdsFilter = monthlyBudget.budgetAccounts.map((ba: any) => ba.accountId);
     }
 
     // Fetch expense transactions strictly for spending calculation
@@ -162,11 +162,11 @@ export class BudgetService {
     if (filterAccountId && filterAccountId !== 'ALL') {
       accountIdsFilter = [filterAccountId];
     } else if (monthlyBudget?.budgetAccounts && monthlyBudget.budgetAccounts.length > 0) {
-      accountIdsFilter = monthlyBudget.budgetAccounts.map(ba => ba.accountId);
+      accountIdsFilter = monthlyBudget.budgetAccounts.map((ba: any) => ba.accountId);
     }
 
     const expenses = await budgetRepository.getExpenseTransactionsForPeriod(userId, startDate, endDate, accountIdsFilter);
-    const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const totalSpent = expenses.reduce((sum: number, e: any) => sum + e.amount, 0);
 
     const categoryMetrics = await this.getBudgets(userId, monthStr, filterAccountId);
     const totalCategoryLimits = categoryMetrics.reduce((sum, c) => sum + c.limit, 0);
@@ -180,7 +180,7 @@ export class BudgetService {
       totalAmount = accBalance > 0 ? accBalance : totalCategoryLimits;
     } else {
       const allAccounts = await accountRepository.findAccountsByUserId(userId);
-      const totalAccountsBalance = allAccounts.reduce((sum, a) => sum + Math.max(0, a.currentBalance), 0);
+      const totalAccountsBalance = allAccounts.reduce((sum: number, a: any) => sum + Math.max(0, a.currentBalance), 0);
       totalAmount = totalCategoryLimits > 0 ? totalCategoryLimits : totalAccountsBalance;
     }
 
@@ -200,7 +200,7 @@ export class BudgetService {
       overallPercent,
       status,
       activeCategoriesCount: categoryMetrics.length,
-      includedAccountIds: monthlyBudget?.budgetAccounts?.map((ba) => ba.accountId) || [],
+      includedAccountIds: monthlyBudget?.budgetAccounts?.map((ba: any) => ba.accountId) || [],
       hasBudget: true,
     };
   }
@@ -266,7 +266,7 @@ export class BudgetService {
 
     const updated = await budgetRepository.findMonthlyBudget(userId, m, y);
     if (updated) {
-      const sumLimits = updated.categories.reduce((sum, c) => sum + c.limit, 0);
+      const sumLimits = updated.categories.reduce((sum: number, c: any) => sum + c.limit, 0);
       await budgetRepository.upsertMonthlyBudget(userId, {
         month: m,
         year: y,
@@ -317,7 +317,7 @@ export class BudgetService {
     const y = existing.budget.year;
     const updatedMonthly = await budgetRepository.findMonthlyBudget(userId, m, y);
     if (updatedMonthly) {
-      const sumLimits = updatedMonthly.categories.reduce((sum, c) => sum + c.limit, 0);
+      const sumLimits = updatedMonthly.categories.reduce((sum: number, c: any) => sum + c.limit, 0);
       await budgetRepository.upsertMonthlyBudget(userId, {
         month: m,
         year: y,

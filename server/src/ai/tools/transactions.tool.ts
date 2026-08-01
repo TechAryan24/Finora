@@ -49,7 +49,7 @@ export const getTransactionsTool: ToolDefinition = {
       }
     });
 
-    return transactions.map(t => ({
+    return transactions.map((t: any) => ({
       id: t.id,
       accountName: t.account.name,
       amount: t.amount,
@@ -95,7 +95,7 @@ export const searchTransactionsTool: ToolDefinition = {
       }
     });
 
-    return transactions.map(t => ({
+    return transactions.map((t: any) => ({
       id: t.id,
       accountName: t.account.name,
       amount: t.amount,
@@ -136,7 +136,7 @@ export const getExpenseSummaryTool: ToolDefinition = {
     let totalExpense = 0;
     const categoryMap: Record<string, number> = {};
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       totalExpense += t.amount;
       const cat = t.category || 'Uncategorized';
       categoryMap[cat] = (categoryMap[cat] || 0) + t.amount;
@@ -189,7 +189,7 @@ export const getIncomeSummaryTool: ToolDefinition = {
     let totalIncome = 0;
     const categoryMap: Record<string, number> = {};
 
-    transactions.forEach(t => {
+    transactions.forEach((t: any) => {
       totalIncome += t.amount;
       const cat = t.category || 'Salary / General';
       categoryMap[cat] = (categoryMap[cat] || 0) + t.amount;
@@ -230,15 +230,15 @@ export const searchMerchantTool: ToolDefinition = {
     });
 
     const totalSpent = transactions
-      .filter(t => t.type === 'EXPENSE')
-      .reduce((sum, t) => sum + t.amount, 0);
+      .filter((t: any) => t.type === 'EXPENSE')
+      .reduce((sum: number, t: any) => sum + t.amount, 0);
 
     return {
       merchantName,
       totalTransactions: transactions.length,
       totalSpent,
       averageTransaction: transactions.length > 0 ? Number((totalSpent / transactions.length).toFixed(2)) : 0,
-      recentTransactions: transactions.slice(0, 10).map(t => ({
+      recentTransactions: transactions.slice(0, 10).map((t: any) => ({
         amount: t.amount,
         date: t.date.toISOString().split('T')[0],
         category: t.category,

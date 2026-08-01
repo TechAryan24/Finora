@@ -11,6 +11,36 @@ export interface AIExecutionResult {
   cached: boolean;
 }
 
+export function stripThinkingProcess(rawText: string): string {
+  if (!rawText || typeof rawText !== 'string') return '';
+  let clean = rawText.trim();
+
+  // 1. Remove complete <think>...</think> tags (case-insensitive)
+  clean = clean.replace(/<think>[\s\S]*?<\/think>/gi, '');
+
+  // 2. Remove unclosed <think> blocks
+  if (clean.toLowerCase().includes('<think>')) {
+    const endThinkIdx = clean.toLowerCase().lastIndexOf('</think>');
+    if (endThinkIdx !== -1) {
+      clean = clean.substring(endThinkIdx + 8);
+    } else {
+      clean = clean.replace(/^<think>[\s\S]*?(?=\n\n|\n[#A-Z"]|$)/gi, '');
+      clean = clean.replace(/^<think>/i, '');
+    }
+  }
+
+  // 3. Remove "Here's a thinking process:" lines if left at top
+  clean = clean.replace(/^.*Here's a thinking process:[\s\S]*?(?=\n\n|\n[1-9#A-Z]|$)/gi, '');
+
+  // 4. Remove outer quotes if the response is wrapped in quotes
+  clean = clean.trim();
+  if ((clean.startsWith('"') && clean.endsWith('"')) || (clean.startsWith("'") && clean.endsWith("'"))) {
+    clean = clean.substring(1, clean.length - 1).trim();
+  }
+
+  return clean;
+}
+
 export class UnifiedAIClient {
   private static instance: UnifiedAIClient;
 
@@ -36,7 +66,7 @@ export class UnifiedAIClient {
     if (!bypassCache) {
       const cachedResponse = aiCacheManager.get(prompt, label);
       if (cachedResponse) {
-        return cachedResponse;
+        return stripThinkingProcess(cachedResponse);
       }
     }
 
@@ -49,10 +79,11 @@ export class UnifiedAIClient {
       geminiAttempts++;
       try {
         const text = await unifiedGeminiClient.generateText(prompt, `${label}_Gemini`, timeoutMs);
-        if (text && text.trim().length > 0) {
+        const cleanText = stripThinkingProcess(text);
+        if (cleanText && cleanText.trim().length > 0) {
           console.log(`[AI Provider] ✅ [${requestId}] ${label} served by GEMINI (${unifiedGeminiClient.getActiveModelName()})`);
-          aiCacheManager.set(prompt, text, label);
-          return text;
+          aiCacheManager.set(prompt, cleanText, label);
+          return cleanText;
         }
       } catch (geminiErr: any) {
         const classified = classifyGeminiError(geminiErr);
@@ -75,11 +106,12 @@ export class UnifiedAIClient {
     try {
       console.log(`[AI Provider] ⚡ [${requestId}] Failover triggering -> Switching to GROQ API (${unifiedGroqClient.getModelName()})...`);
       const groqText = await unifiedGroqClient.generateText(prompt, `${label}_Groq`, timeoutMs);
+      const cleanGroqText = stripThinkingProcess(groqText);
 
-      if (groqText && groqText.trim().length > 0) {
+      if (cleanGroqText && cleanGroqText.trim().length > 0) {
         console.log(`[AI Provider] ✅ [${requestId}] ${label} served successfully by GROQ (${unifiedGroqClient.getModelName()})`);
-        aiCacheManager.set(prompt, groqText, label);
-        return groqText;
+        aiCacheManager.set(prompt, cleanGroqText, label);
+        return cleanGroqText;
       }
     } catch (groqErr: any) {
       console.error(`[AI Provider] ❌ [${requestId}] Groq fallback also failed:`, groqErr?.message || groqErr);
@@ -92,7 +124,7 @@ export class UnifiedAIClient {
   }
 
   /**
-   * Multimodal Image + Text Generation Pipeline (Gemini Vision with Groq Vision Fallback)
+   * Multimodal Image + Text Generation Pipeline (Primary: Groq Vision for Receipt OCR Scanning, Fallback: Gemini Vision)
    */
   async generateWithImage(
     prompt: string,
@@ -102,13 +134,27 @@ export class UnifiedAIClient {
     timeoutMs = 20000
   ): Promise<string> {
     const requestId = `vision_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+
+    // 1. Try Primary Provider (Groq Vision specialized for OCR receipt scanning)
+    try {
+      console.log(`[AI Provider] ⚡ [${requestId}] ${label} -> Scanning receipt image via GROQ VISION API (${unifiedGroqClient.getVisionModelName()})...`);
+      const groqText = await unifiedGroqClient.generateWithImage(prompt, imageBase64, mimeType, `${label}_GroqVision`, timeoutMs);
+      if (groqText && groqText.trim().length > 0) {
+        console.log(`[AI Provider] ✅ [${requestId}] ${label} served successfully by GROQ VISION (${unifiedGroqClient.getVisionModelName()})`);
+        return groqText;
+      }
+    } catch (groqErr: any) {
+      console.warn(`[AI Provider] ⚠️ [${requestId}] Groq Vision primary scan failed:`, groqErr?.message || groqErr);
+    }
+
+    // 2. Fallback to Gemini Vision
     let geminiAttempts = 0;
     const maxGeminiAttempts = 2;
 
-    // 1. Try Primary Gemini Vision
     while (geminiAttempts < maxGeminiAttempts) {
       geminiAttempts++;
       try {
+        console.log(`[AI Provider] ⚡ [${requestId}] Fallback triggering -> Scanning receipt image via GEMINI VISION API...`);
         const text = await unifiedGeminiClient.generateWithImage(prompt, imageBase64, mimeType, `${label}_GeminiVision`, timeoutMs);
         if (text && text.trim().length > 0) {
           console.log(`[AI Provider] ✅ [${requestId}] ${label} served by GEMINI VISION`);
@@ -125,19 +171,7 @@ export class UnifiedAIClient {
       }
     }
 
-    // 2. Fallback to Groq Vision
-    try {
-      console.log(`[AI Provider] ⚡ [${requestId}] Failover triggering -> Switching to GROQ VISION API...`);
-      const groqText = await unifiedGroqClient.generateWithImage(prompt, imageBase64, mimeType, `${label}_GroqVision`, timeoutMs);
-      if (groqText && groqText.trim().length > 0) {
-        console.log(`[AI Provider] ✅ [${requestId}] ${label} served successfully by GROQ VISION`);
-        return groqText;
-      }
-    } catch (groqErr: any) {
-      console.error(`[AI Provider] ❌ [${requestId}] Groq Vision fallback also failed:`, groqErr?.message || groqErr);
-    }
-
-    throw new Error('Both Gemini Vision and Groq Vision providers are currently unavailable for image processing.');
+    throw new Error('Both Groq Vision and Gemini Vision providers are currently unavailable for image processing.');
   }
 
   /**

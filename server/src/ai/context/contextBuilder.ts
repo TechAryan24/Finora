@@ -21,7 +21,7 @@ export class ContextBuilder {
       where: { userId, isArchived: false }
     });
 
-    const totalBalance = accounts.reduce((sum, a) => sum + a.currentBalance, 0);
+    const totalBalance = accounts.reduce((sum: number, a: any) => sum + a.currentBalance, 0);
 
     // Current month budget
     const now = new Date();
@@ -48,7 +48,7 @@ export class ContextBuilder {
     let currentMonthExpense = 0;
     const categorySpendMap: Record<string, number> = {};
 
-    currentMonthTx.forEach(t => {
+    currentMonthTx.forEach((t: any) => {
       if (t.type === 'INCOME') currentMonthIncome += t.amount;
       if (t.type === 'EXPENSE') {
         currentMonthExpense += t.amount;
@@ -84,13 +84,13 @@ export class ContextBuilder {
       },
       netWorth: totalBalance,
       totalBalance,
-      accountSummaries: accounts.map(a => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),
+      accountSummaries: accounts.map((a: any) => ({ id: a.id, name: a.name, type: a.type, balance: a.currentBalance })),
       currentMonthBudget: budget ? {
         budgetName: budget.name,
         totalLimit: budget.totalAmount,
         totalSpent: currentMonthExpense,
         remaining: budget.totalAmount - currentMonthExpense,
-        categories: budget.categories.map(c => ({
+        categories: budget.categories.map((c: any) => ({
           category: c.category,
           limit: c.limit,
           spent: categorySpendMap[c.category] || 0

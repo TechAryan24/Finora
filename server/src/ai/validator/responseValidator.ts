@@ -1,4 +1,5 @@
 import { ToolExecutionResult } from '../types/copilot.types';
+import { stripThinkingProcess } from '../client/unifiedAIClient';
 
 export interface ValidationOutput {
   isValid: boolean;
@@ -13,7 +14,7 @@ export class ResponseValidator {
    */
   static validateResponse(responseText: string, toolResults: ToolExecutionResult[], currency: string): ValidationOutput {
     const warnings: string[] = [];
-    let validatedText = responseText.trim();
+    let validatedText = stripThinkingProcess(responseText).trim();
 
     if (!validatedText) {
       return {

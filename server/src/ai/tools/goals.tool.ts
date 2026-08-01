@@ -16,7 +16,7 @@ export const getSavingsTool: ToolDefinition = {
     let totalLiquidBalance = 0;
     let savingsBalance = 0;
 
-    accounts.forEach(a => {
+    accounts.forEach((a: any) => {
       totalLiquidBalance += a.currentBalance;
       if (a.type === 'SAVINGS') {
         savingsBalance += a.currentBalance;

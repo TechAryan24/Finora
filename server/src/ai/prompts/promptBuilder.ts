@@ -58,7 +58,11 @@ Format your markdown response in this exact order:
 - Use REAL database figures provided below. User currency symbol: ${currency}.
 - If data is missing for a requested period, state: "I don't have records for that period yet."
 
-7. USER PREFERRED RESPONSE STYLE (${userContext.user.aiResponseStyle || 'balanced'}):
+7. ZERO THINKING PROCESS / SCRATCHPAD OUTPUT:
+- DO NOT output "<think>", "Here's a thinking process:", "Analyze User Input", or any scratchpad thoughts.
+- Start IMMEDIATELY with the answer to the user.
+
+8. USER PREFERRED RESPONSE STYLE (${userContext.user.aiResponseStyle || 'balanced'}):
 ${userContext.user.aiResponseStyle === 'short'
   ? '- Keep response ULTRA-CONCISE, direct, bulleted, and strictly under 100 words. Avoid unnecessary preambles or long explanations.'
   : userContext.user.aiResponseStyle === 'detailed'

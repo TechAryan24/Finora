@@ -72,7 +72,7 @@ export class AIEventService {
 
         if (monthlyBudget) {
           const categoryBudget = monthlyBudget.categories.find(
-            (c) => c.category.toLowerCase() === transaction.category.toLowerCase()
+            (c: any) => c.category.toLowerCase() === transaction.category.toLowerCase()
           );
 
           if (categoryBudget && categoryBudget.limit > 0) {

@@ -144,7 +144,7 @@ export class AccountService {
     let creditCardDebt = 0;
     let wallet = 0;
     
-    accounts.forEach(account => {
+    accounts.forEach((account: any) => {
       totalBalance += account.currentBalance;
       
       switch (account.type) {

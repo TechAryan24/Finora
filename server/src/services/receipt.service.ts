@@ -263,6 +263,8 @@ export class ReceiptService {
       console.log(`[ReceiptService] 🏦 Defaulting to account: ${defaultAccount.name}`);
     }
 
+    const finalAccountId: string = targetAccountId || '';
+
     const normalizedMerchant = merchantIntelligenceService.normalize(dto.merchant);
 
     // ── Continuous Learning from corrections ──────────────────────────────
@@ -314,7 +316,7 @@ export class ReceiptService {
     const validDate = isNaN(txDate.getTime()) ? new Date() : txDate;
 
     const transaction = await transactionRepository.createTransactionWithBalance(userId, {
-      accountId:     targetAccountId,
+      accountId:     finalAccountId,
       amount:        Math.abs(dto.amount),
       type:          'EXPENSE',
       category:      dto.category,

@@ -149,7 +149,7 @@ export class TransactionService {
 
     const headers = ['ID', 'Date', 'Merchant', 'Description', 'Category', 'Account', 'Type', 'Status', 'Amount', 'Payment Method', 'Tags'];
     
-    const rows = transactions.map((t) => [
+    const rows = transactions.map((t: any) => [
       t.id,
       new Date(t.date).toISOString().split('T')[0],
       `"${(t.merchant || '').replace(/"/g, '""')}"`,
@@ -163,7 +163,7 @@ export class TransactionService {
       `"${(t.tags || []).join(';')}"`,
     ]);
 
-    return [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    return [headers.join(','), ...rows.map((r: any) => r.join(','))].join('\n');
   }
 }
 
